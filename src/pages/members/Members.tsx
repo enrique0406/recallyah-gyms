@@ -9,10 +9,11 @@ import {
   Smartphone,
 } from "lucide-react";
 import * as api from "../../lib/api";
-import type { InbodyRow, JoinRequest, MemberFilter } from "../../lib/api";
+import type { InbodyRow, JoinRequest, MemberFilter, MemberRow } from "../../lib/api";
 import { useSession } from "../../data/session";
 import { useSede } from "../../data/sede";
 import { useToast } from "../../components/toast";
+import MemberSearch from "../../components/MemberSearch";
 import {
   Empty,
   ErrorBox,
@@ -303,16 +304,19 @@ function Requests({ onChange }: { onChange: () => void }) {
     [],
   );
   const [busy, setBusy] = useState<string | null>(null);
+  /** Fila donde se abrió "¿Ya es cliente?" para vincular en vez de crear uno nuevo. */
+  const [linking, setLinking] = useState<string | null>(null);
 
-  const decide = async (r: JoinRequest, accept: boolean) => {
+  const decide = async (r: JoinRequest, accept: boolean, memberId?: string) => {
     setBusy(r.id);
     try {
-      await (accept ? api.approveJoin(r.id) : api.rejectJoin(r.id));
+      await (accept ? api.approveJoin(r.id, memberId) : api.rejectJoin(r.id));
       toast.show(
         accept
           ? `${r.name || r.email} ahora es cliente.`
           : "Solicitud rechazada.",
       );
+      setLinking(null);
       reload();
       onChange();
     } catch (e) {
@@ -339,36 +343,55 @@ function Requests({ onChange }: { onChange: () => void }) {
       </p>
       <div className="panel overflow-hidden" role="list">
         {data.map((r) => (
-          <div key={r.id} role="listitem" className="req-row">
-            <span className="min-w-0">
-              <span className="block truncate text-base font-bold">
-                {r.name || r.email}
+          <div key={r.id} role="listitem" className="req-row-wrap">
+            <div className="req-row">
+              <span className="min-w-0">
+                <span className="block truncate text-base font-bold">
+                  {r.name || r.email}
+                </span>
+                <span className="block truncate text-sm text-ink-2">
+                  {r.name ? r.email : ""}
+                  {r.objetivo ? `${r.name ? " · " : ""}${r.objetivo}` : ""}
+                </span>
+                {r.rutinas && <span className="review-tag">Pide rutinas</span>}
               </span>
-              <span className="block truncate text-sm text-ink-2">
-                {r.name ? r.email : ""}
-                {r.objetivo ? `${r.name ? " · " : ""}${r.objetivo}` : ""}
+              <span className="text-sm text-ink-2 max-md:hidden">
+                {longDate(r.createdAt.slice(0, 10))}
               </span>
-              {r.rutinas && <span className="review-tag">Pide rutinas</span>}
-            </span>
-            <span className="text-sm text-ink-2 max-md:hidden">
-              {longDate(r.createdAt.slice(0, 10))}
-            </span>
-            <span className="flex gap-2">
-              <button
-                className="btn"
-                disabled={busy === r.id}
-                onClick={() => void decide(r, false)}
-              >
-                Rechazar
-              </button>
-              <button
-                className="btn btn-primary"
-                disabled={busy === r.id}
-                onClick={() => void decide(r, true)}
-              >
-                Aceptar
-              </button>
-            </span>
+              <span className="flex flex-wrap items-center gap-2">
+                <button
+                  className="btn-link text-xs"
+                  disabled={busy === r.id}
+                  onClick={() => setLinking(linking === r.id ? null : r.id)}
+                >
+                  {linking === r.id ? "Cancelar" : "¿Ya es cliente?"}
+                </button>
+                <button
+                  className="btn"
+                  disabled={busy === r.id}
+                  onClick={() => void decide(r, false)}
+                >
+                  Rechazar
+                </button>
+                <button
+                  className="btn btn-primary"
+                  disabled={busy === r.id}
+                  onClick={() => void decide(r, true)}
+                >
+                  Aceptar (crear cliente nuevo)
+                </button>
+              </span>
+            </div>
+            {linking === r.id && (
+              <div className="req-link-pick">
+                <p className="mb-2 text-sm text-ink-2">
+                  Busque y elija el cliente que ya tiene cargado: su correo pasará a ser {r.email}.
+                </p>
+                <MemberSearch
+                  onPick={(m: MemberRow) => void decide(r, true, m.id)}
+                />
+              </div>
+            )}
           </div>
         ))}
       </div>

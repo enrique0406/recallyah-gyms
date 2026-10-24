@@ -641,7 +641,7 @@ export interface JoinSummary {
 export const joinRequests = (status: JoinStatus = 'pending') => get<JoinRequest[]>(`/gym/requests?status=${status}`)
 export const joinSummary = () => get<JoinSummary>('/gym/requests/summary')
 export const routinesPending = () => get<RoutinePending[]>('/gym/requests/routines-pending')
-export const approveJoin = (id: string) => post<{ ok: true }>(`/gym/requests/${id}/approve`)
+export const approveJoin = (id: string, memberId?: string) => post<{ ok: true }>(`/gym/requests/${id}/approve`, memberId ? { memberId } : undefined)
 export const rejectJoin = (id: string) => post<{ ok: true }>(`/gym/requests/${id}/reject`)
 
 // ── Clases publicadas a la app (Oscar, 17 oct) ───────────────────────────────

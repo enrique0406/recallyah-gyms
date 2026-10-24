@@ -2892,21 +2892,27 @@ aside .side-user.is-collapsed[data-tip]:hover::after {
   font-size: 0.74rem;
   font-weight: 700;
 }
+.req-row-wrap {
+  border-top: 1px solid var(--line);
+}
+.req-row-wrap:first-child {
+  border-top: 0;
+}
 .req-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 1rem;
   padding: 0.8rem 1.1rem;
-  border-top: 1px solid var(--line);
-}
-.req-row:first-child {
-  border-top: 0;
 }
 @media (max-width: 767px) {
   .req-row {
     grid-template-columns: 1fr;
   }
+}
+.req-link-pick {
+  padding: 0 1.1rem 0.9rem;
+  background: var(--sunk);
 }
 
 /* Estadística InBody */
