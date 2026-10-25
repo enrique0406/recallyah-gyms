@@ -1262,6 +1262,14 @@ aside .brand-word {
 .datefield {
   position: relative;
 }
+/* Si vive en un grid de varias columnas (fecha + otros campos en la misma
+   fila), abierto pasa a ocupar la fila completa: si no, la fila entera se
+   estira a su alto (align-items: stretch del grid) y los campos vecinos
+   quedan con un hueco vacío enorme debajo — eso es lo que se veía
+   "desordenado" al agregar una medición. */
+.datefield.is-open {
+  grid-column: 1 / -1;
+}
 .datefield-btn {
   display: flex;
   align-items: center;
@@ -1270,74 +1278,143 @@ aside .brand-word {
   width: 100%;
   text-align: left;
   cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
 }
-.datefield-btn svg {
+.datefield-icon {
   flex: none;
   color: var(--accent);
+  transition: transform 0.15s;
+}
+.datefield-btn[aria-expanded='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.datefield-btn[aria-expanded='true'] .datefield-icon {
+  transform: rotate(180deg);
 }
 .datefield-pop {
   /* En línea: se despliega dentro del formulario, así el modal nunca lo recorta */
-  margin-top: 0.5rem;
+  margin-top: 0.6rem;
   width: 100%;
   max-width: 420px;
-  padding: 1.1rem;
-  border: 1px solid var(--line-strong);
+  padding: 1.15rem;
+  border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  animation: dd-in 0.12s ease-out;
 }
+/* Barra de navegación tipo "segmented control" (mismo lenguaje que el menú
+   de abajo del sidebar): una píldora de fondo neutro con los controles
+   adentro, en vez de tres botones sueltos. */
 .datefield-head {
-  display: grid;
-  grid-template-columns: 48px minmax(0, 1.3fr) minmax(0, 1fr) 48px;
-  gap: 0.5rem;
-  margin-bottom: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  margin-bottom: 1rem;
+  padding: 0.25rem;
+  border-radius: 999px;
+  background: var(--sunk);
 }
-.datefield-head select {
+.datefield-title {
+  flex: 1;
   min-width: 0;
-  height: 48px;
-  padding: 0 0.6rem;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  background: var(--surface);
+  height: 38px;
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: 1.1rem;
-  font-weight: 600;
+  font-size: 1.02rem;
+  font-weight: 750;
+  text-align: center;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.datefield-title:hover {
+  background: var(--surface);
+}
+.datefield-title-static {
+  cursor: default;
+  font-variant-numeric: tabular-nums;
+}
+.datefield-title-static:hover {
+  background: transparent;
 }
 .datefield-nav {
   display: grid;
+  flex: none;
   place-items: center;
-  height: 48px;
+  width: 38px;
+  height: 38px;
   border: 0;
-  border-radius: var(--radius);
-  background: var(--sunk);
-  color: var(--ink);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-2);
   cursor: pointer;
+  transition: background 0.15s, color 0.15s;
 }
 .datefield-nav:hover {
   background: var(--accent-soft);
+  color: var(--accent);
+}
+/* Meses y años: la misma píldora que los chips del asistente (wiz-chip), no
+   un control nuevo — así se siente parte de la misma app. */
+.datefield-grid-months,
+.datefield-grid-years {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.datefield-cell {
+  height: 42px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-transform: capitalize;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.datefield-cell:hover {
+  border-color: var(--accent);
+}
+.datefield-cell[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 .datefield-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
+  gap: 2px;
 }
 .datefield-dow {
-  padding-bottom: 4px;
+  padding-bottom: 6px;
   text-align: center;
-  color: var(--ink-2);
-  font-size: 1rem;
+  color: var(--ink-3);
+  font-size: 0.75rem;
   font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
 }
 .datefield-day {
-  height: 48px;
+  aspect-ratio: 1;
+  width: 100%;
   border: 0;
-  border-radius: 12px;
+  border-radius: 50%;
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: 1.2rem;
+  font-size: 1rem;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
+  transition: background 0.1s;
 }
 .datefield-day:hover:not(:disabled) {
   background: var(--sunk);
@@ -1348,19 +1425,23 @@ aside .brand-word {
   cursor: not-allowed;
 }
 .datefield-day[aria-current='date'] {
-  box-shadow: inset 0 0 0 2px var(--accent);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
   font-weight: 700;
+  color: var(--accent);
 }
 .datefield-day[aria-pressed='true'] {
   background: var(--accent);
   color: var(--on-accent);
   font-weight: 700;
+  box-shadow: none;
 }
 .datefield-foot {
   display: flex;
   justify-content: space-between;
-  margin-top: 0.7rem;
-  font-size: 1.1rem;
+  margin-top: 0.9rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.95rem;
 }
 
 /* Pantallas sin sesion: campos dentro del contenedor .login-form. */
@@ -2648,6 +2729,13 @@ aside .side-user.is-collapsed[data-tip]:hover::after {
   padding: 0.55rem 0.6rem;
   border-radius: 14px;
   background: var(--sunk);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.side-user:hover,
+.side-user.active {
+  background: var(--sunk-2, var(--line));
 }
 .side-user.is-collapsed {
   position: relative;

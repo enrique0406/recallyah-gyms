@@ -19,7 +19,12 @@ export class ApiError extends Error {
 function messageOf(data: unknown): string {
   if (data && typeof data === 'object' && 'message' in data) {
     const m = (data as { message: unknown }).message
-    if (Array.isArray(m)) return m.join('. ')
+    // Un arreglo es la validación automática del backend (class-validator):
+    // mensajes técnicos en inglés con nombres de campo internos (ej.:
+    // "fullName must be longer than or equal to 2 characters"). Nunca se
+    // muestran tal cual; un mensaje único en cambio sí lo escribió a mano el
+    // backend para la persona (ej.: "Correo inválido"), ese sí se respeta.
+    if (Array.isArray(m)) return 'Revise los datos del formulario e intente de nuevo.'
     if (typeof m === 'string') return m
   }
   return 'Algo salió mal. Intente de nuevo.'
@@ -86,6 +91,8 @@ export type QuestionType = 'TEXT' | 'CHOICE' | 'NUMBER'
 export interface MyGym {
   id: string
   name: string
+  /** Color de marca (hex): tiñe el Board y las rutinas con #gym en la app. */
+  color: string | null
   role: Role
   permissions: Permission[]
 }
@@ -294,6 +301,8 @@ export interface GymSettings {
   currency: string
   hours: string | null
   logoUrl: string | null
+  /** Color de marca (hex): tiñe el Board y las rutinas con #gym en la app. */
+  color: string | null
   ownerEmail: string | null
   managerEmail: string | null
   reminderDays: number
@@ -552,7 +561,7 @@ export interface HistoryEvent {
 }
 export const audit = () => get<HistoryEvent[]>('/gym/audit')
 export const updateSettings = (
-  s: Pick<GymSettings, 'name' | 'location' | 'ownerName' | 'ownerPhone' | 'managerName' | 'managerPhone' | 'phone' | 'email' | 'country' | 'currency' | 'timezone' | 'hours' | 'logoUrl' | 'ownerEmail' | 'managerEmail'>,
+  s: Pick<GymSettings, 'name' | 'location' | 'ownerName' | 'ownerPhone' | 'managerName' | 'managerPhone' | 'phone' | 'email' | 'country' | 'currency' | 'timezone' | 'hours' | 'logoUrl' | 'color' | 'ownerEmail' | 'managerEmail'>,
 ) =>
   put<{ ok: true }>('/gym/settings', s)
 export const memberEmails = () => get<Array<{ fullName: string; email: string }>>('/gym/member-emails')

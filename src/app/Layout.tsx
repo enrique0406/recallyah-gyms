@@ -65,6 +65,20 @@ function Shell() {
   useEffect(() => {
     if (gym?.role === 'OWNER') api.settings().then(setProfile, () => undefined)
   }, [gym?.id, gym?.role])
+  // Color de marca del gimnasio: tiñe el acento del panel (botones, enlaces activos…).
+  useEffect(() => {
+    const root = document.documentElement
+    if (!gym?.color) {
+      root.style.removeProperty('--accent')
+      root.style.removeProperty('--accent-hover')
+      root.style.removeProperty('--accent-soft')
+      return
+    }
+    root.style.setProperty('--accent', gym.color)
+    root.style.setProperty('--accent-hover', `color-mix(in srgb, ${gym.color} 82%, black)`)
+    root.style.setProperty('--accent-soft', `color-mix(in srgb, ${gym.color} 12%, var(--surface))`)
+  }, [gym?.color])
+
   const { pathname } = useLocation()
   // El constructor de rutinas necesita las 3 columnas: usa todo el ancho.
   const wide = pathname.startsWith('/rutinas/')
@@ -135,7 +149,12 @@ function Shell() {
         </nav>
 
         <div className={`flex flex-col gap-1 border-t border-line pt-3 text-sm text-ink-2 ${collapsed ? 'items-center' : ''}`}>
-          <div className={`side-user ${collapsed ? 'is-collapsed' : ''}`} data-tip={collapsed ? name || email || '' : undefined}>
+          <NavLink
+            to="/perfil"
+            className={({ isActive }) => `side-user ${collapsed ? 'is-collapsed' : ''} ${isActive ? 'active' : ''}`}
+            data-tip={collapsed ? 'Perfil' : undefined}
+            aria-label={collapsed ? 'Perfil' : undefined}
+          >
             <span className="side-avatar" aria-hidden>
               {(name || email || '?').trim().charAt(0).toUpperCase()}
             </span>
@@ -145,7 +164,7 @@ function Shell() {
                 {name && <small className="block truncate">{email}</small>}
               </span>
             )}
-          </div>
+          </NavLink>
           <SideButton collapsed={collapsed} label={collapsed ? 'Desplegar menú' : 'Colapsar menú'} icon={collapsed ? PanelLeftOpen : PanelLeftClose} onClick={toggle} />
           <ThemeSwitch collapsed={collapsed} dark={theme === 'dark'} onToggle={toggleTheme} />
           {gyms && gyms.length > 1 && <SideButton collapsed={collapsed} label="Cambiar gimnasio" icon={Repeat} onClick={() => chooseGym(null)} />}
@@ -158,6 +177,11 @@ function Shell() {
         <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-line bg-surface/85 px-4 py-2.5 backdrop-blur-xl lg:hidden">
           {brand}
           <div className="flex shrink-0 gap-1.5">
+            <NavLink to="/perfil" className="btn btn-sm btn-icon btn-ghost" aria-label="Perfil" title="Perfil">
+              <span className="side-avatar" aria-hidden>
+                {(name || email || '?').trim().charAt(0).toUpperCase()}
+              </span>
+            </NavLink>
             <button className="btn btn-sm btn-icon btn-ghost" onClick={toggleTheme} aria-label={themeLabel} title={themeLabel}>
               <ThemeIcon size={17} aria-hidden />
             </button>

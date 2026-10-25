@@ -6,6 +6,9 @@ import { useSession } from '../data/session'
 import { COUNTRIES, marketOf } from '../lib/markets'
 import { Modal, SelectField, TextField } from './ui'
 
+/** Paleta de arranque: cada gym elige una o pone la suya con el selector nativo. */
+const COLOR_PRESETS = ['#8e2f4b', '#2f6e8e', '#2f8e5a', '#b5802f', '#5a3f8e', '#2a1220']
+
 /**
  * Primer ingreso del propietario: ventana que no se cierra hasta que deje sus
  * datos de contacto y los básicos del gimnasio. Así Recallyah puede escribirle.
@@ -21,6 +24,7 @@ export default function WelcomeModal({ gym, onDone }: { gym: GymSettings; onDone
     country: gym.country === 'MX' ? 'MX' : 'CR',
     timezone: gym.timezone,
   })
+  const [color, setColor] = useState(gym.color ?? COLOR_PRESETS[0])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const market = marketOf(f.country)
@@ -39,6 +43,7 @@ export default function WelcomeModal({ gym, onDone }: { gym: GymSettings; onDone
       country: f.country,
       currency: market.currency,
       timezone: zone,
+      color,
     }
     try {
       await api.updateSettings({
@@ -55,6 +60,7 @@ export default function WelcomeModal({ gym, onDone }: { gym: GymSettings; onDone
         timezone: next.timezone,
         hours: next.hours,
         logoUrl: next.logoUrl,
+        color: next.color,
         ownerEmail: next.ownerEmail,
         managerEmail: next.managerEmail,
       })
@@ -106,6 +112,29 @@ export default function WelcomeModal({ gym, onDone }: { gym: GymSettings; onDone
               ))}
             </SelectField>
           )}
+        </div>
+        <div className="field">
+          <span>Color del gimnasio</span>
+          <div className="flex flex-wrap items-center gap-2">
+            {COLOR_PRESETS.map((c) => (
+              <button
+                key={c}
+                type="button"
+                aria-label={`Color ${c}`}
+                onClick={() => setColor(c)}
+                className="h-9 w-9 rounded-full border-2"
+                style={{ background: c, borderColor: color === c ? 'var(--ink)' : 'transparent' }}
+              />
+            ))}
+            <input
+              type="color"
+              value={color}
+              onChange={(e) => setColor(e.target.value)}
+              aria-label="Color personalizado"
+              className="h-9 w-9 cursor-pointer rounded-full border border-line bg-transparent p-0"
+            />
+          </div>
+          <small>Así se ve su panel y sus rutinas con #gym en la app.</small>
         </div>
         {error && <p className="font-bold text-late">{error}</p>}
         <button className="btn btn-primary self-end" disabled={busy}>

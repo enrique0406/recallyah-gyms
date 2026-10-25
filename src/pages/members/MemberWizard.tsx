@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import type { FormEvent, KeyboardEvent, ReactNode } from 'react'
 import { HeartPulse, LifeBuoy, UserRound, WalletCards } from 'lucide-react'
 import * as api from '../../lib/api'
 import type { MemberInput } from '../../lib/api'
@@ -104,6 +104,7 @@ export default function MemberWizard({ id, onClose, onSaved }: { id?: string; on
       return next
     })
     if (k === 'dueDate') setDueTouched(true)
+    if (k === 'planId') setError(null)
   }
 
   const last = step === STEPS.length - 1
@@ -112,8 +113,30 @@ export default function MemberWizard({ id, onClose, onSaved }: { id?: string; on
     setReached((r) => Math.max(r, i))
   }
 
+  // Enter dentro de un input/select pasa al siguiente campo del paso actual
+  // (como Tab); solo al llegar al último campo sigue de largo y envía el
+  // formulario (que avanza de sección o guarda, según `submit`).
+  const onEnter = (e: KeyboardEvent<HTMLFormElement>) => {
+    if (e.key !== 'Enter') return
+    const target = e.target
+    if (!(target instanceof HTMLInputElement) && !(target instanceof HTMLSelectElement)) return
+    const fields = Array.from(e.currentTarget.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input, select')).filter(
+      (el) => !el.disabled && el.offsetParent !== null,
+    )
+    const next = fields[fields.indexOf(target) + 1]
+    if (next) {
+      e.preventDefault()
+      next.focus()
+    }
+  }
+
   const submit = async (e: FormEvent) => {
     e.preventDefault()
+    if (plans.length > 0 && !form.planId && (step === 1 || last)) {
+      go(1)
+      setError('Debe elegir un plan.')
+      return
+    }
     if (!last) return go(step + 1)
     if (!id && branches.length > 1 && !confirmSede) return setConfirmSede(true)
     await doSave()
@@ -176,7 +199,7 @@ export default function MemberWizard({ id, onClose, onSaved }: { id?: string; on
           </div>
         </Modal>
       )}
-      <form onSubmit={submit} className="flex flex-col gap-4">
+      <form onSubmit={submit} onKeyDown={onEnter} className="flex flex-col gap-4">
         <ol className="wiz-steps" aria-label="Pasos">
           {STEPS.map((s, i) => (
             <li key={s.title} className={i === step ? 'is-now' : i < step ? 'is-done' : ''} aria-current={i === step ? 'step' : undefined}>
@@ -218,8 +241,15 @@ export default function MemberWizard({ id, onClose, onSaved }: { id?: string; on
           <>
             {field(
               <>
-                <SelectField label="Plan" value={form.planId ?? ''} onChange={set('planId')} hint={plans.length === 0 ? 'Todavía no hay planes: créelos en Planes.' : undefined}>
-                  <option value="">Sin plan</option>
+                <SelectField
+                  label="Plan"
+                  required={plans.length > 0}
+                  value={form.planId ?? ''}
+                  onChange={set('planId')}
+                  hint={plans.length === 0 ? 'Todavía no hay planes: créelos en Planes.' : undefined}
+                >
+                  {plans.length === 0 && <option value="">Sin plan</option>}
+                  {plans.length > 0 && !form.planId && <option value="">Elija un plan…</option>}
                   {plans.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name} · {DURATION_LABEL[p.duration].toLowerCase()} · {colones(p.price)}

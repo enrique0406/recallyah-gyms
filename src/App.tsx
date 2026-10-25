@@ -18,6 +18,7 @@ import RoutineEditor from './pages/routines/RoutineEditor'
 import Measures from './pages/measures/Measures'
 import MyGym from './pages/gym/MyGym'
 import BranchPage from './pages/gym/BranchPage'
+import Profile from './pages/Profile'
 import Plans from './pages/plans/Plans'
 import ImportMembers from './pages/members/ImportMembers'
 import Terms from './pages/Terms'
@@ -60,6 +61,7 @@ export default function App() {
           <Route path="/clases/:id" element={<ClassDetail />} />
           {can('settings') && <Route path="/mi-gimnasio" element={<MyGym />} />}
           {can('settings') && <Route path="/mi-gimnasio/sedes/:id" element={<BranchPage />} />}
+          <Route path="/perfil" element={<Profile />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
