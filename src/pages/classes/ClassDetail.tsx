@@ -27,6 +27,7 @@ export default function ClassDetail() {
   const cls = useLoad(() => api.gymClass(id), [id])
   const [tab, setTab] = useState<Tab>('going')
   const res = useLoad(() => api.classResponses(id, tab), [id, tab])
+  const [q, setQ] = useState('')
   const [confirm, setConfirm] = useState<'cancel' | 'delete' | null>(null)
   const [busy, setBusy] = useState(false)
   const write = can('members:write')
@@ -143,7 +144,35 @@ export default function ClassDetail() {
             {res.error && !res.data && <ErrorBox text={res.error} onRetry={res.reload} />}
             {!res.data && !res.error && <Loading />}
             {res.data && res.data.rows.length === 0 && <p className="px-4 py-6 text-ink-2">Nadie en esta lista.</p>}
-            {res.data && res.data.rows.length > 0 && <Table rows={res.data.rows} fields={res.data.fields} showAnswers={tab === 'going'} />}
+            {res.data && res.data.rows.length > 0 && (() => {
+              const needle = q.trim().toLowerCase()
+              const rows = needle
+                ? res.data.rows.filter((r) => r.name.toLowerCase().includes(needle) || r.email.toLowerCase().includes(needle))
+                : res.data.rows
+              return (
+                <>
+                  {res.data.rows.length > 8 && (
+                    <div className="border-b border-line px-4 py-3">
+                      <input
+                        className="input !h-9"
+                        type="search"
+                        placeholder="Buscar por nombre o correo"
+                        value={q}
+                        onChange={(e) => setQ(e.target.value)}
+                      />
+                      <p className="mt-2 text-sm text-ink-2">
+                        {rows.length} de {res.data.rows.length} {res.data.rows.length === 1 ? 'persona' : 'personas'}
+                      </p>
+                    </div>
+                  )}
+                  {rows.length === 0 ? (
+                    <p className="px-4 py-6 text-ink-2">Nadie coincide con “{q}”.</p>
+                  ) : (
+                    <Table rows={rows} fields={res.data.fields} showAnswers={tab === 'going'} />
+                  )}
+                </>
+              )
+            })()}
           </section>
         </>
       )}
@@ -185,10 +214,10 @@ function Table({ rows, fields, showAnswers }: { rows: ClassResponseRow[]; fields
     cols.push({ key: 'tel', label: 'Teléfono', get: (r) => r.memberPhone ?? '—' })
   }
   return (
-    <div className="overflow-x-auto">
+    <div className="attendees-wrap">
       <table className="w-full text-left">
         <thead>
-          <tr className="border-b border-line text-xs uppercase tracking-wide text-ink-2">
+          <tr className="text-xs uppercase tracking-wide text-ink-2">
             <th className="px-4 py-2 font-semibold">Persona</th>
             {cols.map((c) => (
               <th key={c.key} className="px-3 py-2 font-semibold">

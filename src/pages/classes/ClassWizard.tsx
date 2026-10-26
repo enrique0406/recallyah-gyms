@@ -258,10 +258,10 @@ export default function ClassWizard({
       onClose={onClose}
     >
       {pendingPublish !== null && (
-        <Modal title="Confirme la sede" onClose={() => setPendingPublish(null)}>
+        <Modal title="Confirme el gimnasio" onClose={() => setPendingPublish(null)}>
           <p className="mb-6 text-ink-2">
             Va a crear esta clase en{" "}
-            <strong>{branchId ? sedes.find((b) => b.id === branchId)?.name ?? "esa sede" : "Todas las sedes"}</strong>. ¿Es correcto?
+            <strong>{branchId ? sedes.find((b) => b.id === branchId)?.name ?? "ese gimnasio" : "Todos los gimnasios"}</strong>. ¿Es correcto?
           </p>
           {error && <p className="mb-4 font-bold text-late">{error}</p>}
           <div className="flex flex-wrap justify-end gap-3">

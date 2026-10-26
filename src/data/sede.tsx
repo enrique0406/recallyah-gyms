@@ -36,9 +36,18 @@ export function SedeProvider({ children }: { children: ReactNode }) {
     api.branches().then((b) => setBranches(b.filter((x) => x.active)), () => undefined)
   }, [])
 
+  // Al cambiar de gimnasio: olvida las sedes del anterior y recuerda la sede que
+  // se estaba viendo en ESTE gimnasio (cada gym guarda la suya). Evita que el
+  // filtro de un gimnasio arrastre datos a otro.
   useEffect(() => {
+    setBranches([])
+    try {
+      setId(localStorage.getItem(key))
+    } catch {
+      setId(null)
+    }
     load()
-  }, [gym?.id, load])
+  }, [gym?.id, key, load])
 
   const multi = branches.length > 1
   // Si la sede guardada ya no existe (o solo queda una), se muestran todas.

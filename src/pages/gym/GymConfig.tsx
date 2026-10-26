@@ -75,10 +75,10 @@ function QrList({ gymName }: { gymName: string }) {
   return (
     <section>
       <h2 className="mb-1 text-xl">Códigos QR</h2>
-      <p className="mb-3 text-ink-2">Uno por sede. Péguelo en recepción: el cliente lo escanea con la app Recallyah.</p>
+      <p className="mb-3 text-ink-2">Uno por gimnasio. Péguelo en recepción: el cliente lo escanea con la app Recallyah.</p>
       {every.length > 4 && (
         <div className="mb-3">
-          <SearchBox value={q} onChange={setQ} placeholder="Buscar sede" />
+          <SearchBox value={q} onChange={setQ} placeholder="Buscar gimnasio" />
         </div>
       )}
       {loading && !data && <Loading />}
@@ -109,7 +109,7 @@ function QrList({ gymName }: { gymName: string }) {
               </button>
               <Link to={`/mi-gimnasio/sedes/${b.id}`} className="btn no-underline">
                 <ExternalLink size={16} aria-hidden />
-                Ver sede
+                Ver gimnasio
               </Link>
             </div>
           </li>

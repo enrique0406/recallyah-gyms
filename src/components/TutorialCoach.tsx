@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { ChevronDown, GraduationCap } from 'lucide-react'
 import * as api from '../lib/api'
 import { useSession } from '../data/session'
+import { useSede } from '../data/sede'
 
 type Key = Exclude<api.Onboarding['steps'][number]['key'], 'login'>
 
@@ -11,9 +12,9 @@ const LESSONS: Record<Key, { title: string; why: string; how: string[]; to: stri
   info: {
     title: 'Complete los datos de su gimnasio',
     why: 'Es lo que ven sus clientes en la app: el nombre, dónde queda y cuándo abre.',
-    how: ['En Sedes, presione “Completar” en su gimnasio.', 'Presione “Completar datos” y responda los tres pasos: nombre y dirección, contacto, horario.', 'Al terminar verá aquí toda la información guardada.'],
+    how: ['En Gimnasios, presione “Completar” en su gimnasio.', 'Presione “Completar datos” y responda los tres pasos: nombre y dirección, contacto, horario.', 'Al terminar verá aquí toda la información guardada.'],
     to: '/mi-gimnasio',
-    go: 'Ir a Mi gimnasio',
+    go: 'Ir a Mis gimnasios',
   },
   plans: {
     title: 'Cree su primer plan',
@@ -37,9 +38,9 @@ const LESSONS: Record<Key, { title: string; why: string; how: string[]; to: stri
     go: 'Ir a Rutinas',
   },
   qr: {
-    title: 'Imprima el código QR de esta sede',
-    why: 'Pegado en recepción, el cliente lo escanea con la app y queda vinculado a esa sede. Cada sede imprime el suyo.',
-    how: ['Abra la pestaña “Código QR” de la sede.', 'Presione “Imprimir cartel” y péguelo a la vista.'],
+    title: 'Identifique a sus clientes con el código QR',
+    why: 'El cliente escanea el código con la app y queda vinculado a este gimnasio: así usted lo identifica. Cada gimnasio tiene el suyo.',
+    how: ['Abra la pestaña “Código QR” del gimnasio.', 'Muéstrelo en recepción o imprímalo para que el cliente lo escanee.'],
     to: '/mi-gimnasio',
     go: 'Ir al código QR',
   },
@@ -52,9 +53,10 @@ const LESSONS: Record<Key, { title: string; why: string; how: string[]; to: stri
  */
 export default function TutorialCoach() {
   const { can, gym } = useSession()
+  const { sedeId } = useSede()
   const { pathname, search } = useLocation()
   const [guide, setGuide] = useState<api.Onboarding | null>(null)
-  const key = `recallyah-gym-tutorial-${gym?.id}`
+  const key = `recallyah-gym-tutorial-${gym?.id}-${sedeId ?? 'all'}`
   const [min, setMin] = useState(() => {
     try {
       return localStorage.getItem(key) === 'min'
@@ -64,9 +66,33 @@ export default function TutorialCoach() {
   })
   const enabled = can('plans:write')
 
+  // Al cambiar de gimnasio, olvida de inmediato el tutorial del anterior y re-lee
+  // su estado minimizado (cada gimnasio recuerda el suyo). Sin esto, el tutorial de
+  // un gimnasio aparecía en otro ("se mezclan").
   useEffect(() => {
-    if (enabled) api.onboarding().then(setGuide, () => setGuide(null))
-  }, [enabled, pathname, search])
+    setGuide(null)
+    try {
+      setMin(localStorage.getItem(key) === 'min')
+    } catch {
+      setMin(false)
+    }
+  }, [key])
+
+  // Re-consulta el avance del gimnasio ACTUAL (incluye gym.id: cada gym el suyo).
+  useEffect(() => {
+    if (!enabled) {
+      setGuide(null)
+      return
+    }
+    let alive = true
+    api.onboarding(sedeId).then(
+      (g) => alive && setGuide(g),
+      () => alive && setGuide(null),
+    )
+    return () => {
+      alive = false
+    }
+  }, [enabled, pathname, search, gym?.id, sedeId])
 
   if (!enabled || !guide || guide.complete) return null
   const todo = guide.steps.filter((s) => s.key !== 'login')

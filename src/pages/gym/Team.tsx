@@ -36,7 +36,7 @@ export default function Team({ branchId, branchName }: { branchId?: string; bran
     const rows = data ?? []
     const out: Array<{ key: string; title: string; rows: Staff[] }> = []
     const all = rows.filter((s) => !s.branchId)
-    if (all.length) out.push({ key: 'all', title: 'Todas las sedes', rows: all })
+    if (all.length) out.push({ key: 'all', title: 'Todos los gimnasios', rows: all })
     for (const b of sedes) {
       const mine = rows.filter((s) => s.branchId === b.id)
       if (mine.length) out.push({ key: b.id, title: b.name, rows: mine })
@@ -156,7 +156,7 @@ export default function Team({ branchId, branchName }: { branchId?: string; bran
       {loading && !data && <Loading />}
       {error && <ErrorBox text={error} onRetry={reload} />}
       {scoped && scoped.length === 0 && (
-        <p className="panel m-0 p-5 text-ink-2">Esta sede aún no tiene personal asignado. Presione “Agregar personal” para sumar a su primer integrante.</p>
+        <p className="panel m-0 p-5 text-ink-2">Este gimnasio aún no tiene personal asignado. Presione “Agregar personal” para sumar a su primer integrante.</p>
       )}
       {scoped && scoped.length > 0 && data && data.length === 0 && <p className="panel m-0 p-5 text-ink-2">Nadie coincide con la búsqueda.</p>}
       {data && data.length > 0 && (branchId ? list(data) : groups.map((g) => (
@@ -170,7 +170,7 @@ export default function Team({ branchId, branchName }: { branchId?: string; bran
       )))}
       {everywhere.length > 0 && (
         <p className="mt-4 max-w-prose text-ink-2">
-          Con acceso a todas las sedes: {everywhere.map((s) => s.name || s.email).join(', ')}.
+          Con acceso a todos los gimnasios: {everywhere.map((s) => s.name || s.email).join(', ')}.
         </p>
       )}
       <p className="mt-4 max-w-prose text-ink-2">
@@ -224,8 +224,8 @@ export default function Team({ branchId, branchName }: { branchId?: string; bran
 const INVITE_STEPS = ['Persona', 'Cargo', 'Permisos'] as const
 
 const ROLE_CARD: Record<Role, { title: string; text: string }> = {
-  OWNER: { title: 'Dueño', text: 'Tiene el control total del gimnasio y de todas las sedes.' },
-  MANAGER: { title: 'Encargado', text: 'Administra el día a día de la sede: clientes, cobros y rutinas.' },
+  OWNER: { title: 'Dueño', text: 'Tiene el control total de todos los gimnasios.' },
+  MANAGER: { title: 'Encargado', text: 'Administra el día a día del gimnasio: clientes, cobros y rutinas.' },
   TRAINER: { title: 'Entrenador', text: 'Atiende a los clientes con sus rutinas y medidas.' },
 }
 
@@ -319,7 +319,7 @@ function InviteForm({ roles, fixedBranch, fixedBranchName, onClose, onCreated }:
               </p>
             ) : (
               branches.length > 1 && (
-                <SelectField label="Sede" value={branchId || branches[0].id} onChange={(e) => setBranchId(e.target.value)} hint="Tendrá acceso únicamente a esta sede.">
+                <SelectField label="Gimnasio" value={branchId || branches[0].id} onChange={(e) => setBranchId(e.target.value)} hint="Tendrá acceso únicamente a este gimnasio.">
                   {branches.map((b) => (
                     <option key={b.id} value={b.id}>
                       {b.name}

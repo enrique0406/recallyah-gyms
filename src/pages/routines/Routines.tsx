@@ -7,7 +7,7 @@ import { useSede } from '../../data/sede'
 import { SedeTag } from '../../components/SedeBar'
 import type { RoutineSummary } from '../../lib/api'
 import { useToast } from '../../components/toast'
-import { Confirm, Empty, ErrorBox, Loading, PageHeader, useLoad } from '../../components/ui'
+import { Confirm, Empty, ErrorBox, PageHeader, SkeletonCards, useLoad } from '../../components/ui'
 import AssignDialog from './AssignDialog'
 
 /** Lista de plantillas: Editar, Duplicar, Asignar a cliente. */
@@ -32,7 +32,7 @@ export default function Routines() {
         }
       />
 
-      {loading && !data && <Loading />}
+      {loading && !data && <SkeletonCards />}
       {error && <ErrorBox text={error} onRetry={reload} />}
       {data && data.length === 0 && (
         <Empty title="Todavía no hay rutinas">

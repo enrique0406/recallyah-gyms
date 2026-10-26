@@ -24,7 +24,7 @@ export default function MyGym() {
   const { data, error, loading, reload, setData } = useLoad(api.settings, [])
 
   const tabs: Array<{ id: Tab; label: string; show: boolean }> = [
-    { id: 'gimnasio', label: 'Sedes', show: true },
+    { id: 'gimnasio', label: 'Gimnasios', show: true },
     { id: 'equipo', label: 'Equipo', show: can('staff:write') },
     { id: 'config', label: 'Configuración', show: can('settings') },
     { id: 'historial', label: 'Historial', show: can('settings') },
@@ -39,9 +39,9 @@ export default function MyGym() {
     <>
       <header className="gym-hero">
         <p className="gym-hero-kicker">{data.name}</p>
-        <h1>Mi gimnasio</h1>
+        <h1>Mis gimnasios</h1>
       </header>
-      <div className="tabs tabs-xl mb-8" role="tablist" aria-label="Secciones de Mi gimnasio">
+      <div className="tabs tabs-xl mb-8" role="tablist" aria-label="Secciones de Mis gimnasios">
         {visible.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} className="tab" onClick={() => setParams({ tab: t.id }, { replace: true })}>
             {t.label}
@@ -76,11 +76,11 @@ function BranchesSection({ editable, country, onChanged }: { editable: boolean; 
   return (
     <section>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl">Sus sedes</h2>
+        <h2 className="text-xl">Sus gimnasios</h2>
         {editable && (
           <button className="btn btn-primary" onClick={() => setAdding(true)}>
             <Plus size={17} aria-hidden />
-            Agregar sede
+            Agregar gimnasio
           </button>
         )}
       </div>
@@ -88,10 +88,10 @@ function BranchesSection({ editable, country, onChanged }: { editable: boolean; 
       {error && <ErrorBox text={error} onRetry={reload} />}
       {data && data.length > 3 && (
         <div className="mb-3">
-          <SearchBox value={q} onChange={setQ} placeholder="Buscar sede por nombre o dirección" />
+          <SearchBox value={q} onChange={setQ} placeholder="Buscar gimnasio por nombre o dirección" />
         </div>
       )}
-      {data && shown.length === 0 && <p className="panel m-0 p-5 text-ink-2">Ninguna sede coincide con “{q}”.</p>}
+      {data && shown.length === 0 && <p className="panel m-0 p-5 text-ink-2">Ningún gimnasio coincide con “{q}”.</p>}
       {data && shown.length > 0 && (
         <ul className="sede-list">
           {shown.map((b) => (
@@ -160,7 +160,7 @@ function BranchesSection({ editable, country, onChanged }: { editable: boolean; 
           onClose={() => setAdding(false)}
           onSaved={() => {
             setAdding(false)
-            toast.show('Sede guardada.')
+            toast.show('Gimnasio guardado.')
             reload()
             onChanged()
           }}

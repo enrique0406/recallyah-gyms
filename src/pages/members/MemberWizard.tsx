@@ -184,9 +184,9 @@ export default function MemberWizard({ id, onClose, onSaved }: { id?: string; on
   return (
     <FormPage title={title} onClose={onClose}>
       {confirmSede && (
-        <Modal title="Confirme la sede" onClose={() => setConfirmSede(false)}>
+        <Modal title="Confirme el gimnasio" onClose={() => setConfirmSede(false)}>
           <p className="mb-6 text-ink-2">
-            Va a crear este cliente en <strong>{branches.find((b) => b.id === form.branchId)?.name ?? 'Todas las sedes'}</strong>. ¿Es correcto?
+            Va a crear este cliente en <strong>{branches.find((b) => b.id === form.branchId)?.name ?? 'Todos los gimnasios'}</strong>. ¿Es correcto?
           </p>
           {error && <p className="mb-4 font-bold text-late">{error}</p>}
           <div className="flex flex-wrap justify-end gap-3">
@@ -257,8 +257,8 @@ export default function MemberWizard({ id, onClose, onSaved }: { id?: string; on
                   ))}
                 </SelectField>
                 {branches.length > 1 ? (
-                  <SelectField label="Sede" value={form.branchId ?? ''} onChange={set('branchId')}>
-                    <option value="">Sede principal</option>
+                  <SelectField label="Gimnasio" value={form.branchId ?? ''} onChange={set('branchId')}>
+                    <option value="">Gimnasio principal</option>
                     {branches.map((b) => (
                       <option key={b.id} value={b.id}>
                         {b.name}

@@ -25,7 +25,7 @@ import { useSede } from "../../data/sede";
 import { SedeSelect } from "../../components/SedeBar";
 import type { Exercise, MuscleGroup } from "../../lib/api";
 import { useToast } from "../../components/toast";
-import { ErrorBox, Loading, Modal, TextField } from "../../components/ui";
+import { Confirm, ErrorBox, Loading, Modal, TextField } from "../../components/ui";
 import { MUSCLES, MUSCLE_LABEL } from "../../lib/format";
 import { WEEK, daysShort, daysText } from "../../lib/week";
 import AssignDialog from "./AssignDialog";
@@ -109,6 +109,7 @@ export default function RoutineEditor() {
   } | null>(null);
   const [picking, setPicking] = useState<string | null>(null);
   const [previewing, setPreviewing] = useState(false);
+  const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
     api
@@ -248,10 +249,10 @@ export default function RoutineEditor() {
   return (
     <div className="mx-auto max-w-4xl xl:max-w-6xl">
       {confirmSede && (
-        <Modal title="Confirme la sede" onClose={() => setConfirmSede(false)}>
+        <Modal title="Confirme el gimnasio" onClose={() => setConfirmSede(false)}>
           <p className="mb-6 text-ink-2">
             Va a crear esta rutina en{" "}
-            <strong>{branchId ? sedes.find((b) => b.id === branchId)?.name ?? "esa sede" : "Todas las sedes"}</strong>. ¿Es correcto?
+            <strong>{branchId ? sedes.find((b) => b.id === branchId)?.name ?? "ese gimnasio" : "Todos los gimnasios"}</strong>. ¿Es correcto?
           </p>
           {saveError && <p className="mb-4 font-bold text-late">{saveError}</p>}
           <div className="flex flex-wrap justify-end gap-3">
@@ -269,11 +270,12 @@ export default function RoutineEditor() {
           <Link
             to={back}
             className="btn btn-ghost btn-sm -ml-3 self-start"
-            onClick={(e) =>
-              dirty &&
-              !confirm("Hay cambios sin guardar. ¿Salir igual?") &&
-              e.preventDefault()
-            }
+            onClick={(e) => {
+              if (dirty) {
+                e.preventDefault();
+                setLeaving(true);
+              }
+            }}
           >
             <ArrowLeft size={14} aria-hidden />
             {memberId ? "Volver al cliente" : "Rutinas"}
@@ -359,92 +361,89 @@ export default function RoutineEditor() {
           {blocks.map((b, i) => (
             <article key={b.key} className="panel rt-day">
               <header className="rt-day-top">
-                <span className="rt-day-badge">Carpeta {i + 1}</span>
-                <span className="flex flex-wrap gap-2">
+                <label className="rt-folder-name">
+                  <span className="sr-only">Nombre de la carpeta {i + 1}</span>
+                  <input
+                    value={b.name}
+                    maxLength={60}
+                    placeholder={`Carpeta ${i + 1} · ponle nombre (ej.: Pecho)`}
+                    onChange={(e) =>
+                      patchBlock(b.key, (x) => ({ ...x, name: e.target.value }))
+                    }
+                  />
+                </label>
+                <span className="rt-folder-tools">
                   <button
                     type="button"
-                    className="rt-btn"
+                    className="rt-icon"
                     onClick={() => update((bs) => move(bs, i, i - 1))}
                     disabled={i === 0}
+                    aria-label="Subir carpeta"
+                    title="Subir"
                   >
                     <ArrowUp size={18} aria-hidden />
-                    Subir
                   </button>
                   <button
                     type="button"
-                    className="rt-btn"
+                    className="rt-icon"
                     onClick={() => update((bs) => move(bs, i, i + 1))}
                     disabled={i === blocks.length - 1}
+                    aria-label="Bajar carpeta"
+                    title="Bajar"
                   >
                     <ArrowDown size={18} aria-hidden />
-                    Bajar
                   </button>
                   <button
                     type="button"
-                    className="rt-btn rt-btn-accent"
+                    className="rt-icon rt-icon-accent"
                     onClick={() => duplicateBlock(b.key)}
+                    aria-label="Copiar carpeta"
+                    title="Copiar"
                   >
                     <Copy size={18} aria-hidden />
-                    Copiar
                   </button>
                   <button
                     type="button"
-                    className="rt-btn rt-btn-danger"
+                    className="rt-icon rt-icon-danger"
                     onClick={() => removeBlock(b.key)}
+                    aria-label="Eliminar carpeta"
+                    title="Eliminar"
                   >
                     <Trash2 size={18} aria-hidden />
-                    Eliminar
                   </button>
                 </span>
               </header>
 
-              <Sec
-                n={1}
-                title="Nombre de la carpeta"
-                hint="Es el título que el cliente ve en su app. Por ejemplo: Brazo."
-              />
-              <input
-                className="input"
-                aria-label="Nombre de la carpeta"
-                value={b.name}
-                maxLength={60}
-                placeholder="Ej.: Brazo"
-                onChange={(e) =>
-                  patchBlock(b.key, (x) => ({ ...x, name: e.target.value }))
-                }
-              />
-              <div
-                className="rt-suggest"
-                role="group"
-                aria-label="Nombres sugeridos"
-              >
-                {[
-                  "Pecho",
-                  "Espalda",
-                  "Pierna",
-                  "Hombro",
-                  "Brazo",
-                  "Abdomen",
-                  "Cardio",
-                  "Cuerpo completo",
-                ].map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    onClick={() =>
-                      patchBlock(b.key, (x) => ({ ...x, name: n }))
-                    }
-                  >
-                    {n}
-                  </button>
-                ))}
-              </div>
+              {!b.name.trim() && (
+                <div
+                  className="rt-suggest"
+                  role="group"
+                  aria-label="Nombres sugeridos"
+                >
+                  {[
+                    "Pecho",
+                    "Espalda",
+                    "Pierna",
+                    "Hombro",
+                    "Brazo",
+                    "Abdomen",
+                    "Cardio",
+                    "Cuerpo completo",
+                  ].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() =>
+                        patchBlock(b.key, (x) => ({ ...x, name: n }))
+                      }
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              )}
 
-              <Sec
-                n={2}
-                title="¿Qué días de la semana?"
-                hint="Toque los días en que el cliente hace esta carpeta."
-              />
+              <div className="rt-label">Días de la semana</div>
               <div
                 className="wk-chips"
                 role="group"
@@ -471,35 +470,36 @@ export default function RoutineEditor() {
                 ))}
               </div>
 
-              <Sec
-                n={3}
-                title="Ejercicios"
-                hint="Agregue los que quiera y diga cuántas series y repeticiones."
-              />
-              {b.items.length === 0 && (
-                <p className="m-0 text-ink-2">
-                  Todavía no hay ejercicios. Agregue el primero con el botón de
-                  abajo.
-                </p>
-              )}
-              <div className="rt-table">
-                {b.items.map((it, n) => (
-                  <ItemRow
-                    key={it.key}
-                    item={it}
-                    first={n === 0}
-                    last={n === b.items.length - 1}
-                    onChange={(p) => patchItem(b.key, it.key, p)}
-                    onMove={(d) =>
-                      patchBlock(b.key, (x) => ({
-                        ...x,
-                        items: move(x.items, n, n + d),
-                      }))
-                    }
-                    onRemove={() => removeItem(b.key, it.key)}
-                  />
-                ))}
+              <div className="rt-label">
+                Ejercicios
+                {b.items.length > 0 && (
+                  <span className="rt-label-count">{b.items.length}</span>
+                )}
               </div>
+              {b.items.length === 0 ? (
+                <p className="rt-empty">
+                  Sin ejercicios todavía. Agregue el primero abajo.
+                </p>
+              ) : (
+                <div className="rt-table">
+                  {b.items.map((it, n) => (
+                    <ItemRow
+                      key={it.key}
+                      item={it}
+                      first={n === 0}
+                      last={n === b.items.length - 1}
+                      onChange={(p) => patchItem(b.key, it.key, p)}
+                      onMove={(d) =>
+                        patchBlock(b.key, (x) => ({
+                          ...x,
+                          items: move(x.items, n, n + d),
+                        }))
+                      }
+                      onRemove={() => removeItem(b.key, it.key)}
+                    />
+                  ))}
+                </div>
+              )}
 
               <button className="btn rt-add" onClick={() => setPicking(b.key)}>
                 <Plus size={15} aria-hidden />
@@ -524,6 +524,22 @@ export default function RoutineEditor() {
         <Modal title="Así se ve en la app" onClose={() => setPreviewing(false)}>
           <AppPreview name={name} blocks={blocks} />
         </Modal>
+      )}
+
+      {leaving && (
+        <Confirm
+          title="Hay cambios sin guardar"
+          confirmLabel="Salir sin guardar"
+          danger
+          onClose={() => setLeaving(false)}
+          onConfirm={() => {
+            setDirty(false);
+            nav(back);
+          }}
+        >
+          Si sale ahora, se pierden los cambios que hizo en esta rutina. ¿Quiere
+          salir igual?
+        </Confirm>
       )}
 
       {pickBlock && (
@@ -659,28 +675,6 @@ function ItemRow({
           onChange={(e) => onChange({ note: e.target.value })}
         />
       )}
-    </div>
-  );
-}
-
-/** Encabezado numerado de cada paso dentro de un entrenamiento. */
-function Sec({
-  n,
-  title,
-  hint,
-}: {
-  n: number;
-  tone?: string;
-  title: string;
-  hint?: string;
-}) {
-  return (
-    <div className="rt-sec">
-      <span aria-hidden>{n}</span>
-      <div>
-        <strong>{title}</strong>
-        {hint && <small>{hint}</small>}
-      </div>
     </div>
   );
 }

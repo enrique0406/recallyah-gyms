@@ -68,7 +68,7 @@ export default function BranchWizard({ branch, country, onClose, onSaved }: { br
   }
 
   return (
-    <Modal title={branch ? (isMain ? 'Datos de su gimnasio' : 'Editar sede') : 'Agregar sede'} onClose={onClose} wide large>
+    <Modal title={branch ? (isMain ? 'Datos de su gimnasio' : 'Editar gimnasio') : 'Agregar gimnasio'} onClose={onClose} wide large>
       <form onSubmit={submit} className="flex flex-col gap-4">
         <ol className="wiz-steps" aria-label="Pasos">
           {STEPS.map((s, i) => (
@@ -83,7 +83,7 @@ export default function BranchWizard({ branch, country, onClose, onSaved }: { br
           <>
             <p className="wiz-ask">¿Cómo se llama y dónde queda?</p>
             <TextField
-              label={isMain ? 'Nombre del gimnasio' : 'Nombre de la sede'}
+              label={isMain ? 'Nombre del gimnasio' : 'Nombre del gimnasio'}
               required
               value={f.name}
               onChange={set('name')}
@@ -107,7 +107,7 @@ export default function BranchWizard({ branch, country, onClose, onSaved }: { br
               Ese teléfono también tiene WhatsApp
             </label>
             {!f.sameWhatsapp && <TextField label="WhatsApp" type="tel" value={f.whatsapp} onChange={set('whatsapp')} placeholder={market.phone} />}
-            <TextField label="¿Quién atiende esta sede? (opcional)" value={f.managerName} onChange={set('managerName')} hint="El nombre del encargado o recepcionista." />
+            <TextField label="¿Quién atiende este gimnasio? (opcional)" value={f.managerName} onChange={set('managerName')} hint="El nombre del encargado o recepcionista." />
           </>
         )}
 
@@ -136,7 +136,7 @@ export default function BranchWizard({ branch, country, onClose, onSaved }: { br
             {branch && !isMain && (
               <label className="flex items-center gap-2.5">
                 <input type="checkbox" className="h-5 w-5" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} />
-                Sede activa
+                Gimnasio activo
               </label>
             )}
           </>
@@ -148,7 +148,7 @@ export default function BranchWizard({ branch, country, onClose, onSaved }: { br
             {step === 0 ? 'Cancelar' : 'Atrás'}
           </button>
           <button className="btn btn-primary" disabled={busy}>
-            {busy ? 'Guardando…' : last ? (branch ? 'Guardar' : 'Agregar sede') : 'Continuar'}
+            {busy ? 'Guardando…' : last ? (branch ? 'Guardar' : 'Agregar gimnasio') : 'Continuar'}
           </button>
         </div>
       </form>

@@ -29,7 +29,7 @@ const STEPS: Record<api.Onboarding['steps'][number]['key'], { label: string; hel
   plans: { label: 'Crear los planes', help: 'Por ejemplo “Mensual”, con su precio.', to: '/planes' },
   members: { label: 'Cargar a los clientes', help: 'Uno por uno o desde un Excel.', to: '/miembros/importar' },
   routine: { label: 'Crear una rutina', help: 'Una plantilla para asignar.', to: '/rutinas' },
-  qr: { label: 'Imprimir el código QR', help: 'Para pegarlo en recepción.', to: '/mi-gimnasio?tab=config' },
+  qr: { label: 'Identificar a sus clientes', help: 'Con el código QR, el cliente se vincula a su gimnasio desde la app.', to: '/mi-gimnasio?tab=config' },
 }
 
 export default function Home() {
@@ -40,13 +40,14 @@ export default function Home() {
   const [guide, setGuide] = useState<api.Onboarding | null>(null)
   const [classes, setClasses] = useState<api.GymClassRow[] | null>(null)
   const [due, setDue] = useState<api.Collections | null>(null)
-  const { sedeId } = useSede()
+  const { sedeId, branches } = useSede()
   const money = can('payments')
+  const guideName = (sedeId && branches.find((b) => b.id === sedeId)?.name) || gym?.name || ''
 
   useEffect(() => {
     if (money) api.home(sedeId).then(setSummary).catch(() => setSummary(null))
     if (money) api.collections(sedeId).then(setDue).catch(() => setDue(null))
-    if (can('plans:write')) api.onboarding().then(setGuide).catch(() => setGuide(null))
+    if (can('plans:write')) api.onboarding(sedeId).then(setGuide).catch(() => setGuide(null))
     api.gymClasses('upcoming', sedeId).then(setClasses).catch(() => setClasses([]))
   }, [tick, money, can, sedeId])
 
@@ -62,7 +63,7 @@ export default function Home() {
         </button>
       </BoardHeader>
 
-      {guide && !guide.complete && <Guide guide={guide} gymName={gym?.name ?? ''} />}
+      {guide && !guide.complete && <Guide guide={guide} gymName={guideName} />}
 
       {money && (
         <>

@@ -22,7 +22,7 @@ export const TIMES: string[] = [...Array.from({ length: 40 }, (_, i) => `${Strin
 
 export const timeLabel = (t: string) => `${Number(t.slice(0, 2))}:${t.slice(3)}`
 
-export const SERVICES = ['Pesas y máquinas', 'Cardio', 'Zona funcional', 'Clases grupales', 'Entrenador personal', 'Regaderas', 'Casilleros', 'Parqueo', 'Aire acondicionado']
+export const SERVICES = ['Pesas y máquinas', 'Cardio', 'Zona funcional', 'Clases grupales', 'Entrenador personal', 'Baños', 'Casilleros', 'Parqueo', 'Aire acondicionado']
 
 const span = (d: DayHours) => (d.open ? `${timeLabel(d.from)} a ${timeLabel(d.to)}` : 'cerrado')
 

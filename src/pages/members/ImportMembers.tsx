@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Download, FileSpreadsheet, Upload } from 'lucide-react'
 import * as api from '../../lib/api'
@@ -17,7 +17,7 @@ const FIELDS: Array<{ key: Field; label: string; required?: boolean; names: stri
   { key: 'phone', label: 'Teléfono', names: ['telefono', 'celular', 'tel', 'phone', 'movil'] },
   { key: 'idNumber', label: 'Cédula', names: ['cedula', 'identificacion', 'id', 'dni'] },
   { key: 'plan', label: 'Plan', names: ['plan', 'membresia', 'tipo de plan'] },
-  { key: 'branch', label: 'Sede', names: ['sede', 'sucursal'] },
+  { key: 'branch', label: 'Gimnasio', names: ['gimnasio', 'sede', 'sucursal'] },
   { key: 'startDate', label: 'Fecha de inicio', names: ['inicio', 'fecha de inicio', 'empieza', 'ingreso', 'fecha de ingreso'] },
   { key: 'dueDate', label: 'Pagado hasta', names: ['pagado hasta', 'vencimiento', 'vence', 'fecha de vencimiento'] },
   { key: 'notes', label: 'Notas', names: ['notas', 'nota', 'observaciones', 'comentarios'] },
@@ -112,6 +112,23 @@ export default function ImportMembers() {
   const [check, setCheck] = useState<ImportResult | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const colsRef = useRef<HTMLDivElement>(null)
+  const resultRef = useRef<HTMLDivElement>(null)
+
+  // Al abrirse una sección nueva, la traemos a la vista (el scroll "sigue").
+  useEffect(() => {
+    if (table) colsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [table])
+  useEffect(() => {
+    if (check) resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [check])
+
+  /** Primer valor con dato de una columna, para mostrar un ejemplo bajo cada campo. */
+  const sample = (col?: number) => {
+    if (col == null || !table) return ''
+    const hit = table.rows.find((r) => (r[col] ?? '').toString().trim() !== '')
+    return hit ? hit[col].toString().trim() : ''
+  }
 
   const onFile = async (file?: File) => {
     if (!file) return
@@ -176,7 +193,7 @@ export default function ImportMembers() {
           </Link>
         }
         title="Importar clientes desde Excel"
-        subtitle={sede ? `Los clientes del archivo entrarán a la sede ${sede.name}.` : 'Los clientes se reparten según la columna Sede del archivo.'}
+        subtitle={sede ? `Los clientes del archivo entrarán al gimnasio ${sede.name}.` : 'Los clientes se reparten según la columna Gimnasio del archivo.'}
       />
 
       <div className="flex flex-col gap-8">
@@ -184,8 +201,8 @@ export default function ImportMembers() {
           <p className="mb-4 max-w-prose text-lg text-ink-2">
             Una fila por cliente. Solo el nombre y el correo son obligatorios; si falta algo más, el cliente entra igual y queda “por revisar”. Si deja vacío el “pagado hasta”, se calcula con su plan.{' '}
             {sede
-              ? `La plantilla es de la sede ${sede.name}: trae sus planes y no lleva columna Sede.`
-              : 'La plantilla trae sus planes y sedes; la columna Sede reparte a cada cliente (vacía = sede principal).'}
+              ? `La plantilla es del gimnasio ${sede.name}: trae sus planes y no lleva columna Gimnasio.`
+              : 'La plantilla trae sus planes y gimnasios; la columna Gimnasio reparte a cada cliente (vacía = gimnasio principal).'}
           </p>
           <button className="btn" onClick={() => void downloadTemplate(sede, plans ?? [], branches)}>
             <Download size={20} aria-hidden />
@@ -208,56 +225,100 @@ export default function ImportMembers() {
         </Step>
 
         {table && (
-          <Step n={3} title="Revise las columnas">
-            <p className="mb-4 max-w-prose text-lg text-ink-2">Dijimos qué columna es cada dato. Corrija lo que no esté bien.</p>
-            <div className="grid grid-cols-3 gap-x-6 gap-y-5 max-xl:grid-cols-2 max-md:grid-cols-1">
-              {fields.map((f) => (
-                <SelectField
-                  key={f.key}
-                  label={f.label + (f.required ? ' *' : '')}
-                  value={map[f.key] != null ? String(map[f.key]) : ''}
-                  onChange={(e) => {
-                    setCheck(null)
-                    setMap({ ...map, [f.key]: e.target.value === '' ? undefined : Number(e.target.value) })
-                  }}
-                >
-                  <option value="">No viene en el archivo</option>
-                  {table.headers.map((h, i) => (
-                    <option key={i} value={i}>
-                      {h || `Columna ${i + 1}`}
-                    </option>
-                  ))}
-                </SelectField>
-              ))}
-            </div>
-            {missing.length > 0 && <p className="mt-4 text-lg font-bold text-late">Falta indicar: {missing.map((m) => m.label).join(', ')}.</p>}
-            <button className="btn btn-primary mt-6" disabled={busy || missing.length > 0} onClick={() => void run(true)}>
-              {busy && !check ? 'Revisando…' : 'Revisar el archivo'}
-            </button>
-          </Step>
+          <div ref={colsRef}>
+            <Step n={3} title="Diga qué columna es cada dato">
+              <p className="mb-4 max-w-prose text-ink-2">
+                Asignamos cada dato a una columna de su archivo. Revise que el <strong>ejemplo</strong> de abajo sea correcto; si no, cambie la columna.
+              </p>
+              <div className="imp-map">
+                {fields.map((f) => {
+                  const col = map[f.key]
+                  const ex = sample(col)
+                  return (
+                    <div key={f.key} className={`imp-map-card ${f.required && col == null ? 'is-missing' : ''}`}>
+                      <SelectField
+                        label={f.label + (f.required ? ' *' : '')}
+                        value={col != null ? String(col) : ''}
+                        onChange={(e) => {
+                          setCheck(null)
+                          setMap({ ...map, [f.key]: e.target.value === '' ? undefined : Number(e.target.value) })
+                        }}
+                      >
+                        <option value="">No viene en el archivo</option>
+                        {table.headers.map((h, i) => (
+                          <option key={i} value={i}>
+                            {h || `Columna ${i + 1}`}
+                          </option>
+                        ))}
+                      </SelectField>
+                      <p className="imp-map-ex">
+                        {col == null ? (
+                          f.required ? <span className="text-late">Falta elegir la columna</span> : 'Sin asignar'
+                        ) : ex ? (
+                          <>Ejemplo: <strong>{ex}</strong></>
+                        ) : (
+                          'Esa columna está vacía'
+                        )}
+                      </p>
+                    </div>
+                  )
+                })}
+              </div>
+              {missing.length > 0 && <p className="mt-4 font-bold text-late">Falta indicar: {missing.map((m) => m.label).join(', ')}.</p>}
+              <button className="btn btn-primary mt-6" disabled={busy || missing.length > 0} onClick={() => void run(true)}>
+                {busy && !check ? 'Revisando…' : 'Revisar el archivo'}
+              </button>
+            </Step>
+          </div>
         )}
 
         {check && (
+          <div ref={resultRef}>
           <Step n={4} title="Resultado de la revisión">
-            <p className="text-xl">
-              Entrarán <strong>{check.valid}</strong> de {check.total} clientes.
+            <div className="imp-result-stats">
+              <div className="imp-stat">
+                <strong>{check.valid}</strong>
+                <span>de {check.total} entran</span>
+              </div>
               {check.pending > 0 && (
-                <>
-                  {' '}
-                  <span className="font-bold text-late">{check.pending} quedarán “por revisar” porque les falta algo.</span>
-                </>
+                <div className="imp-stat is-review">
+                  <strong>{check.pending}</strong>
+                  <span>por revisar</span>
+                </div>
               )}
-            </p>
+              {check.valid - check.pending > 0 && (
+                <div className="imp-stat is-ok">
+                  <strong>{check.valid - check.pending}</strong>
+                  <span>listos (activos)</span>
+                </div>
+              )}
+            </div>
             {check.reviews.length > 0 && (
-              <ul className="panel m-0 mt-4 max-h-80 list-none overflow-auto p-0">
-                {check.reviews.map((e, i) => (
-                  <li key={i} className="flex flex-wrap gap-x-4 border-t border-line px-5 py-3 text-lg first:border-t-0">
-                    <span className="font-bold">Fila {e.row}</span>
-                    <span>{e.name}</span>
-                    <span className="text-late">{e.message}</span>
-                  </li>
-                ))}
-              </ul>
+              <div className="mt-4">
+                <p className="mb-2 text-ink-2">
+                  Estos entran como <strong>“por revisar”</strong>. Complételos luego desde cada cliente; mientras tanto no cuentan como activos.
+                </p>
+                <div className="review-table-wrap">
+                  <table className="review-table">
+                    <thead>
+                      <tr>
+                        <th className="w-16">Fila</th>
+                        <th>Cliente</th>
+                        <th>Qué falta por completar</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {check.reviews.map((e, i) => (
+                        <tr key={i}>
+                          <td className="tabular-nums text-ink-2">{e.row}</td>
+                          <td className="font-bold">{e.name || <span className="text-ink-3">Sin nombre</span>}</td>
+                          <td className="text-late">{e.message}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             )}
             {check.errors.length > 0 && (
               <p className="mt-4 text-ink-2">
@@ -268,6 +329,7 @@ export default function ImportMembers() {
               {busy ? 'Importando…' : `Importar ${check.valid} ${check.valid === 1 ? 'cliente' : 'clientes'}`}
             </button>
           </Step>
+          </div>
         )}
 
         {error && (

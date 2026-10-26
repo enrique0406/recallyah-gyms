@@ -26,22 +26,30 @@ export default function BranchPage() {
   const { data, error, loading, reload } = useLoad(api.branches, [])
   const [editing, setEditing] = useState(false)
   const [choosing, setChoosing] = useState(false)
+  // Llega con ?plan=1 desde el aviso de "pasó del plan": abre el cambio de plan directo.
+  useEffect(() => {
+    if (params.get('plan') === '1' && can('gym:edit')) {
+      setChoosing(true)
+      params.delete('plan')
+      setParams(params, { replace: true })
+    }
+  }, [params, can, setParams])
   const want = params.get('tab')
   const tab: Tab = want === 'equipo' && can('staff:write') ? 'equipo' : want === 'qr' ? 'qr' : 'info'
   const go = (t: Tab) => setParams(t === 'info' ? {} : { tab: t }, { replace: true })
 
   if (loading && !data) return <Loading />
   const b = data?.find((x) => x.id === id)
-  if (error || !b) return <ErrorBox text={error ?? 'No encontramos esa sede.'} onRetry={reload} />
+  if (error || !b) return <ErrorBox text={error ?? 'No encontramos ese gimnasio.'} onRetry={reload} />
 
   return (
     <>
       <Link to="/mi-gimnasio" className="mb-3 inline-flex items-center gap-1 text-ink-2 no-underline hover:text-ink">
         <ChevronLeft size={18} aria-hidden />
-        Mi gimnasio
+        Mis gimnasios
       </Link>
       <header className="gym-hero">
-        <p className="gym-hero-kicker">{b.isMain ? 'Sede principal' : 'Sede'}</p>
+        <p className="gym-hero-kicker">{b.isMain ? 'Gimnasio principal' : 'Gimnasio'}</p>
         <h1>{b.name}</h1>
       </header>
 
@@ -57,7 +65,7 @@ export default function BranchPage() {
         <Stat icon={<MapPin size={18} aria-hidden />} label="Estado" value={b.active ? 'Activa' : 'Inactiva'} tone={b.active ? 'ok' : 'late'} />
       </div>
 
-      <div className="tabs tabs-xl mb-5" role="tablist" aria-label="Secciones de la sede">
+      <div className="tabs tabs-xl mb-5" role="tablist" aria-label="Secciones del gimnasio">
         <button role="tab" aria-selected={tab === 'info'} className="tab" onClick={() => go('info')}>
           Información
         </button>
@@ -93,7 +101,7 @@ export default function BranchPage() {
           onClose={() => setEditing(false)}
           onSaved={() => {
             setEditing(false)
-            toast.show('Sede guardada.')
+            toast.show('Gimnasio guardado.')
             reload()
           }}
         />
@@ -145,7 +153,7 @@ function Info({ branch: b, editable, onEdit }: { branch: Branch; editable: boole
   if (empty)
     return (
       <div className="panel info-empty">
-        <p>Esta sede aún no tiene datos. Agregue su dirección, contacto y horario para que sus clientes la encuentren.</p>
+        <p>Este gimnasio aún no tiene datos. Agregue su dirección, contacto y horario para que sus clientes lo encuentren.</p>
         {editable && (
           <button className="btn btn-primary" onClick={onEdit}>
             <Pencil size={15} aria-hidden />
@@ -228,7 +236,7 @@ function QrTab({ branch: b, gymName, onPrinted }: { branch: Branch; gymName: str
     return () => clearTimeout(t)
   }, [printing])
 
-  if (!b.qrToken) return <p className="panel m-0 p-5 text-ink-2">Esta sede aún no tiene código QR.</p>
+  if (!b.qrToken) return <p className="panel m-0 p-5 text-ink-2">Este gimnasio aún no tiene código QR.</p>
   return (
     <div className="panel qr-tab">
       <QrCode value={qrUrl(b.qrToken)} size={220} label={`Código QR de ${b.name}`} />
@@ -248,8 +256,8 @@ function QrTab({ branch: b, gymName, onPrinted }: { branch: Branch; gymName: str
 }
 
 const PLANS: Array<{ id: 'S' | 'M' | 'L'; title: string }> = [
-  { id: 'S', title: 'Hasta 25 clientes' },
-  { id: 'M', title: 'De 26 a 120 clientes' },
+  { id: 'S', title: 'Hasta 35 clientes' },
+  { id: 'M', title: 'De 36 a 120 clientes' },
   { id: 'L', title: 'Más de 120 clientes' },
 ]
 
@@ -276,7 +284,7 @@ function PlanDialog({ branch: b, onClose, onSaved }: { branch: Branch; onClose: 
     <Modal title={`Plan de ${b.name}`} onClose={onClose} wide large>
       <div className="flex flex-col gap-4">
         <p className="m-0 text-ink-2">
-          Elija el plan según cuántos clientes atiende esta sede. Hoy tiene <strong className="text-ink">{b.members}</strong> {b.members === 1 ? 'cliente' : 'clientes'}.
+          Elija el plan según cuántos clientes atiende este gimnasio. Hoy tiene <strong className="text-ink">{b.members}</strong> {b.members === 1 ? 'cliente' : 'clientes'}.
         </p>
         <div className="role-cards" role="radiogroup" aria-label="Plan">
           {PLANS.map((p) => (
@@ -286,7 +294,7 @@ function PlanDialog({ branch: b, onClose, onSaved }: { branch: Branch; onClose: 
             </button>
           ))}
         </div>
-        {short && <p className="invite-note">Esta sede ya tiene más clientes de los que cubre este plan. Le recomendamos {PLAN_LABEL[b.suggestedPlan].toLowerCase()}.</p>}
+        {short && <p className="invite-note">Este gimnasio ya tiene más clientes de los que cubre este plan. Le recomendamos {PLAN_LABEL[b.suggestedPlan].toLowerCase()}.</p>}
         {error && <p className="font-bold text-late">{error}</p>}
         <div className="flex justify-end gap-3">
           <button type="button" className="btn" onClick={onClose} disabled={busy}>

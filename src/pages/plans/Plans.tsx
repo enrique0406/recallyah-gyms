@@ -65,7 +65,7 @@ export default function Plans() {
                 </div>
                 <div className="text-3xl font-bold tabular-nums">{colones(p.price)}</div>
                 <div className="text-lg text-ink-2">
-                  {DURATION_LABEL[p.duration]} · {p.branchName ?? 'Todas las sedes'}
+                  {DURATION_LABEL[p.duration]} · {p.branchName ?? 'Todos los gimnasios'}
                 </div>
                 <div className="text-ink-2">
                   {p.members} {p.members === 1 ? 'cliente' : 'clientes'}
@@ -183,8 +183,8 @@ function PlanForm({ plan, onClose, onSaved }: { plan: Plan | null; onClose: () =
           <TextField label="Precio de referencia (₡)" inputMode="numeric" required value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Ej.: 25000" />
         </div>
         {branches.length > 1 && (
-          <SelectField label="Sede" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
-            <option value="">Todas las sedes</option>
+          <SelectField label="Gimnasio" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+            <option value="">Todos los gimnasios</option>
             {branches.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.name}

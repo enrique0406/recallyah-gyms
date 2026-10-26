@@ -13,14 +13,14 @@ export default function SedeBar() {
   const { branches, sedeId, setSedeId } = useSede()
   if (branches.length === 0) return null
   return (
-    <div className="sedebar" role="group" aria-label="Sede">
+    <div className="sedebar" role="group" aria-label="Gimnasio">
       <span className="sedebar-label">
         {sedeId ? <SedeDot id={sedeId} /> : <Store size={16} aria-hidden />}
-        Ver sede
+        Ver gimnasio
       </span>
       <div className="sedebar-select">
-        <SelectField label="Sede" value={sedeId ?? ''} onChange={(e) => setSedeId(e.target.value || null)}>
-          <option value="">Todas las sedes</option>
+        <SelectField label="Gimnasio" value={sedeId ?? ''} onChange={(e) => setSedeId(e.target.value || null)}>
+          <option value="">Todos los gimnasios</option>
           {branches.map((b) => (
             <option key={b.id} value={b.id} style={{ color: sedeColor(b.id) }}>
               {b.name}
@@ -37,8 +37,8 @@ export function SedeSelect({ value, onChange }: { value: string; onChange: (id: 
   const { branches, multi } = useSede()
   if (!multi) return null
   return (
-    <SelectField label="Sede" value={value} onChange={(e) => onChange(e.target.value)} hint="Elija la sede a la que pertenece, o todas.">
-      <option value="">Todas las sedes</option>
+    <SelectField label="Gimnasio" value={value} onChange={(e) => onChange(e.target.value)} hint="Elija el gimnasio al que pertenece, o todos.">
+      <option value="">Todos los gimnasios</option>
       {branches.map((b) => (
         <option key={b.id} value={b.id} style={{ color: sedeColor(b.id) }}>
           {b.name}
@@ -55,7 +55,7 @@ export function SedeTag({ id }: { id: string | null }) {
   return (
     <span className="sede-tag">
       {id && <SedeDot id={id} />}
-      {id ? (branches.find((b) => b.id === id)?.name ?? 'Sede') : 'Todas las sedes'}
+      {id ? (branches.find((b) => b.id === id)?.name ?? 'Gimnasio') : 'Todos los gimnasios'}
     </span>
   )
 }

@@ -42,6 +42,46 @@ export function Loading({ text = 'Cargando…' }: { text?: string }) {
   )
 }
 
+/** Barra gris con brillo, para los esqueletos de carga. */
+export function Skeleton({ w, h = 14, className = '' }: { w?: number | string; h?: number; className?: string }) {
+  return <span className={`skel ${className}`} style={{ width: w ?? '100%', height: h }} aria-hidden />
+}
+
+/** Lista fantasma mientras cargan los clientes (u otras listas en panel). */
+export function SkeletonList({ rows = 6 }: { rows?: number }) {
+  return (
+    <div className="panel overflow-hidden" role="status" aria-label="Cargando…">
+      {Array.from({ length: rows }).map((_, i) => (
+        <div key={i} className="skel-row">
+          <span className="skel skel-avatar" aria-hidden />
+          <span className="flex min-w-0 flex-1 flex-col gap-2">
+            <Skeleton w="42%" h={15} />
+            <Skeleton w="28%" h={12} />
+          </span>
+          <Skeleton w={70} h={24} className="skel-pill" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Tarjetas fantasma (rutinas, etc.). */
+export function SkeletonCards({ count = 3 }: { count?: number }) {
+  return (
+    <div className="flex flex-col gap-4" role="status" aria-label="Cargando…">
+      {Array.from({ length: count }).map((_, i) => (
+        <div key={i} className="panel flex items-center justify-between gap-4 p-6">
+          <span className="flex min-w-0 flex-1 flex-col gap-2.5">
+            <Skeleton w="38%" h={18} />
+            <Skeleton w="60%" h={13} />
+          </span>
+          <Skeleton w={110} h={34} className="skel-pill" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export function ErrorBox({ text, onRetry }: { text: string; onRetry?: () => void }) {
   return (
     <div className="panel flex flex-wrap items-center justify-between gap-4 p-5" role="alert">

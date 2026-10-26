@@ -3,6 +3,7 @@
 // está visible.
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { AlertTriangle, Check } from 'lucide-react'
 
 interface Toast {
   id: number
@@ -58,6 +59,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       {toast && (
         <div role="status" aria-live="polite" className={`toast ${toast.tone === 'error' ? 'toast-error' : ''}`}>
+          <span className="toast-icon" aria-hidden>
+            {toast.tone === 'error' ? <AlertTriangle size={18} /> : <Check size={18} />}
+          </span>
           <span>{toast.text}</span>
           {toast.undo ? (
             <button className="btn" onClick={runUndo} disabled={busy}>

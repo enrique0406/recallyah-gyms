@@ -22,27 +22,27 @@ const slug = (s: string) =>
 export async function downloadTemplate(sede: Branch | null, plans: Plan[], branches: Branch[]) {
   const { default: writeExcelFile } = await import('write-excel-file/browser')
   const usable = plans.filter((p) => p.active && (!sede || !p.branchId || p.branchId === sede.id))
-  const head = ['Nombre completo *', 'Correo *', 'Teléfono', 'Cédula', 'Plan', ...(sede ? [] : ['Sede']), 'Fecha de inicio', 'Pagado hasta', 'Notas']
+  const head = ['Nombre completo *', 'Correo *', 'Teléfono', 'Cédula', 'Plan', ...(sede ? [] : ['Gimnasio']), 'Fecha de inicio', 'Pagado hasta', 'Notas']
   const example = [
     'Ana Mora Solís',
     'ana@correo.com',
     '8888-0000',
     '1-1111-0222',
     usable[0]?.name ?? 'Mensual',
-    ...(sede ? [] : [branches[0]?.name ?? 'Sede principal']),
+    ...(sede ? [] : [branches[0]?.name ?? 'Gimnasio principal']),
     '2026-10-01',
     '',
     'Le duele la rodilla',
   ]
   const lines = Math.max(usable.length, sede ? 0 : branches.length, 1)
   const list = [
-    [bold('Planes que puede usar'), ...(sede ? [] : [bold('Sedes que puede usar')])],
+    [bold('Planes que puede usar'), ...(sede ? [] : [bold('Gimnasios que puede usar')])],
     ...Array.from({ length: lines }, (_, i) => [usable[i]?.name ?? '', ...(sede ? [] : [branches[i]?.name ?? ''])]),
   ]
   await writeExcelFile([
     { data: [head.map(bold), example], sheet: 'Clientes' },
     { data: list, sheet: 'Planes' },
-  ] as never).toFile(`plantilla-clientes-${slug(sede?.name ?? 'todas-las-sedes')}.xlsx`)
+  ] as never).toFile(`plantilla-clientes-${slug(sede?.name ?? 'todos-los-gimnasios')}.xlsx`)
 }
 
 const STATUS = { ok: 'Al día', soon: 'Por vencer', overdue: 'Vencido' } as const
@@ -50,7 +50,7 @@ const STATUS = { ok: 'Al día', soon: 'Por vencer', overdue: 'Vencido' } as cons
 /** Lista de clientes tal como se está viendo (sede, filtro y búsqueda). */
 export async function exportClients(rows: MemberRow[], sede: Branch | null, today: string) {
   const { default: writeExcelFile } = await import('write-excel-file/browser')
-  const head = ['Nombre', 'Correo', 'Teléfono', 'Sede', 'Plan', 'Pagado hasta', 'Estado', 'Rutina', 'Usa la app', 'Por revisar']
+  const head = ['Nombre', 'Correo', 'Teléfono', 'Gimnasio', 'Plan', 'Pagado hasta', 'Estado', 'Rutina', 'Usa la app', 'Por revisar']
   const data = rows.map((m) => [
     m.fullName,
     m.email,
@@ -63,5 +63,5 @@ export async function exportClients(rows: MemberRow[], sede: Branch | null, toda
     m.usesApp ? 'Sí' : 'No',
     m.reviewNotes ?? '',
   ])
-  await writeExcelFile([head.map(bold), ...data] as never).toFile(`clientes-${slug(sede?.name ?? 'todas-las-sedes')}-${today}.xlsx`)
+  await writeExcelFile([head.map(bold), ...data] as never).toFile(`clientes-${slug(sede?.name ?? 'todos-los-gimnasios')}-${today}.xlsx`)
 }

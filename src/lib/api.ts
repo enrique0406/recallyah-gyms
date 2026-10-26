@@ -482,6 +482,7 @@ export const updateMember = (id: string, m: MemberInput) => put<{ ok: true }>(`/
 export const markPaid = (id: string, password: string, amount?: number | null, method?: string | null) =>
   post<{ paymentId: string; dueDate: string; status: PayStatus }>(`/gym/members/${id}/pay`, { password, ...(amount != null && { amount }), ...(method && { method }) })
 export const undoPayment = (paymentId: string) => post<{ dueDate: string }>(`/gym/payments/${paymentId}/undo`)
+export const confirmMember = (id: string) => post<{ ok: true }>(`/gym/members/${id}/confirm`)
 export const scheduleLeave = (id: string) => post<{ leaveDate: string }>(`/gym/members/${id}/leave`)
 export const cancelLeave = (id: string) => del<{ ok: true }>(`/gym/members/${id}/leave`)
 export const deleteMember = (id: string) => del<{ ok: true }>(`/gym/members/${id}`)
@@ -616,7 +617,8 @@ export const collections = (branchId?: string | null) =>
   get<Collections>(`/gym/members/collections${branchId ? `?branchId=${encodeURIComponent(branchId)}` : ''}`)
 export const importMembers = (rows: ImportRow[], dryRun: boolean, branchId?: string | null) =>
   post<ImportResult>('/gym/members/import', { rows, dryRun, ...(branchId && { branchId }) })
-export const onboarding = () => get<Onboarding>('/gym/onboarding')
+export const onboarding = (branchId?: string | null) =>
+  get<Onboarding>(`/gym/onboarding${branchId ? `?branchId=${encodeURIComponent(branchId)}` : ''}`)
 export const qrPrinted = (branchId: string) => post<{ ok: true }>('/gym/qr/printed', { branchId })
 export const saveConfig = (reminderDays: number) => put<{ ok: true }>('/gym/settings/config', { reminderDays })
 export const changeStaffRole = (id: string, role: Role) => patch<{ ok: true }>(`/gym/staff/${id}`, { role })

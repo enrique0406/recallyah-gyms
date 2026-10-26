@@ -13,7 +13,7 @@ export const PERMISSION_OPTIONS: PermissionOption[] = [
   { key: 'routines', label: 'Rutinas', help: 'Crearlas y asignarlas a los clientes.' },
   { key: 'measurements', label: 'Medidas', help: 'Tomar y consultar las medidas.' },
   { key: 'plans:write', label: 'Planes y precios', help: 'Crear y cambiar los planes.' },
-  { key: 'gym:edit', label: 'Datos de las sedes', help: 'Cambiar dirección, horario y contacto.' },
+  { key: 'gym:edit', label: 'Datos de los gimnasios', help: 'Cambiar dirección, horario y contacto.' },
   { key: 'staff:write', label: 'Manejar el equipo', help: 'Invitar y desactivar personal.' },
   { key: 'members:delete', label: 'Dar de baja a clientes', help: 'Quitarlos de la lista.' },
 ]

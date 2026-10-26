@@ -15,11 +15,12 @@ import { useSede } from "../../data/sede";
 import { useToast } from "../../components/toast";
 import MemberSearch from "../../components/MemberSearch";
 import {
+  Confirm,
   Empty,
   ErrorBox,
-  Loading,
   Modal,
   PageHeader,
+  SkeletonList,
   StatusBadge,
   useLoad,
 } from "../../components/ui";
@@ -101,17 +102,29 @@ export default function Members() {
           ? ib?.summary.due
           : 0;
 
+  const toast = useToast();
   const doExport = () => {
     setConfirmExport(false);
-    if (data) void exportClients(data, sede, new Date().toISOString().slice(0, 10));
+    if (!data) return;
+    // Los "por revisar" aún no son clientes confirmados: no van en el export.
+    const ready = data.filter((m) => !m.reviewNotes);
+    const skipped = data.length - ready.length;
+    if (ready.length === 0) {
+      toast.show("No hay clientes confirmados para exportar. Confirme primero los “por revisar”.");
+      return;
+    }
+    void exportClients(ready, sede, new Date().toISOString().slice(0, 10));
+    if (skipped > 0) {
+      toast.show(`Se exportaron ${ready.length}. ${skipped} “por revisar” quedaron fuera hasta confirmarlos.`);
+    }
   };
 
   return (
     <>
       {confirmExport && (
-        <Modal title="Confirme la sede" onClose={() => setConfirmExport(false)}>
+        <Modal title="Confirme el gimnasio" onClose={() => setConfirmExport(false)}>
           <p className="mb-6 text-ink-2">
-            Va a exportar a <strong>{sede?.name ?? "Todas las sedes"}</strong>. ¿Es correcto?
+            Va a exportar a <strong>{sede?.name ?? "Todos los gimnasios"}</strong>. ¿Es correcto?
           </p>
           <div className="flex flex-wrap justify-end gap-3">
             <button className="btn" onClick={() => setConfirmExport(false)}>
@@ -203,7 +216,7 @@ export default function Members() {
       {requests && <Requests onChange={reloadJoin} />}
       {inbody && <Inbody />}
 
-      {!requests && !inbody && loading && !data && <Loading />}
+      {!requests && !inbody && loading && !data && <SkeletonList />}
       {!requests && !inbody && error && (
         <ErrorBox text={error} onRetry={reload} />
       )}
@@ -236,7 +249,7 @@ export default function Members() {
         >
           <div className="clients-row clients-head max-md:hidden">
             <span>Nombre</span>
-            {multi && <span>Sede</span>}
+            {multi && <span>Gimnasio</span>}
             <span>Plan</span>
             <span>Mensualidad</span>
             <span>Rutina</span>
@@ -306,6 +319,7 @@ function Requests({ onChange }: { onChange: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   /** Fila donde se abrió "¿Ya es cliente?" para vincular en vez de crear uno nuevo. */
   const [linking, setLinking] = useState<string | null>(null);
+  const [rejecting, setRejecting] = useState<JoinRequest | null>(null);
 
   const decide = async (r: JoinRequest, accept: boolean, memberId?: string) => {
     setBusy(r.id);
@@ -325,7 +339,7 @@ function Requests({ onChange }: { onChange: () => void }) {
     setBusy(null);
   };
 
-  if (loading && !data) return <Loading />;
+  if (loading && !data) return <SkeletonList rows={5} />;
   if (error) return <ErrorBox text={error} onRetry={reload} />;
   if (!data || data.length === 0)
     return (
@@ -369,7 +383,7 @@ function Requests({ onChange }: { onChange: () => void }) {
                 <button
                   className="btn"
                   disabled={busy === r.id}
-                  onClick={() => void decide(r, false)}
+                  onClick={() => setRejecting(r)}
                 >
                   Rechazar
                 </button>
@@ -395,6 +409,20 @@ function Requests({ onChange }: { onChange: () => void }) {
           </div>
         ))}
       </div>
+      {rejecting && (
+        <Confirm
+          title={`¿Rechazar a ${rejecting.name || rejecting.email}?`}
+          confirmLabel="Rechazar solicitud"
+          danger
+          onClose={() => setRejecting(null)}
+          onConfirm={async () => {
+            await decide(rejecting, false);
+            setRejecting(null);
+          }}
+        >
+          No se agrega a su lista de clientes. Si vuelve a pedir entrar desde la app, aparecerá otra vez aquí.
+        </Confirm>
+      )}
     </>
   );
 }
@@ -409,7 +437,7 @@ function Inbody() {
     () => api.inbodyOverview(sedeId),
     [sedeId],
   );
-  if (loading && !data) return <Loading />;
+  if (loading && !data) return <SkeletonList rows={5} />;
   if (error || !data)
     return <ErrorBox text={error ?? "No se pudo cargar."} onRetry={reload} />;
   const { summary: s, rows } = data;

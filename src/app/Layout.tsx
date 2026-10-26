@@ -43,7 +43,7 @@ const NAV: Item[] = [
   { to: '/rutinas', label: 'Rutinas', icon: Dumbbell, perm: 'routines' },
   { to: '/clases', label: 'Clases', icon: CalendarDays },
   { to: '/planes', label: 'Planes', icon: BadgeDollarSign },
-  { to: '/mi-gimnasio', label: 'Mi gimnasio', icon: Store, perm: 'settings' },
+  { to: '/mi-gimnasio', label: 'Mis gimnasios', icon: Store, perm: 'settings' },
 ]
 
 /** Secciones que se pueden mirar por sede. */
@@ -168,7 +168,7 @@ function Shell() {
           <SideButton collapsed={collapsed} label={collapsed ? 'Desplegar menú' : 'Colapsar menú'} icon={collapsed ? PanelLeftOpen : PanelLeftClose} onClick={toggle} />
           <ThemeSwitch collapsed={collapsed} dark={theme === 'dark'} onToggle={toggleTheme} />
           {gyms && gyms.length > 1 && <SideButton collapsed={collapsed} label="Cambiar gimnasio" icon={Repeat} onClick={() => chooseGym(null)} />}
-          <SideButton collapsed={collapsed} label="Salir" icon={LogOut} onClick={logout} />
+          <SideButton collapsed={collapsed} label="Salir" icon={LogOut} onClick={logout} tone="danger" />
         </div>
       </aside>
 
@@ -190,7 +190,7 @@ function Shell() {
                 Cambiar
               </button>
             )}
-            <button className="btn btn-sm" onClick={logout}>
+            <button className="btn btn-sm btn-exit" onClick={logout}>
               <LogOut size={15} aria-hidden />
               Salir
             </button>
@@ -258,10 +258,10 @@ function ThemeSwitch({ collapsed, dark, onToggle }: { collapsed: boolean; dark: 
   )
 }
 
-function SideButton({ collapsed, label, icon: Icon, onClick }: { collapsed: boolean; label: string; icon: LucideIcon; onClick: () => void }) {
+function SideButton({ collapsed, label, icon: Icon, onClick, tone }: { collapsed: boolean; label: string; icon: LucideIcon; onClick: () => void; tone?: 'danger' }) {
   return (
     <button
-      className={`nav-link w-full cursor-pointer border-0 bg-transparent font-[inherit] ${collapsed ? 'nav-link-icon' : ''}`}
+      className={`nav-link w-full cursor-pointer border-0 bg-transparent font-[inherit] ${collapsed ? 'nav-link-icon' : ''} ${tone === 'danger' ? 'nav-link-exit' : ''}`}
       onClick={onClick}
       data-tip={collapsed ? label : undefined}
       aria-label={label}

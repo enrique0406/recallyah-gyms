@@ -4,8 +4,10 @@ import { ArrowLeft, Check, Pencil } from 'lucide-react'
 import * as api from '../../lib/api'
 import type { MemberDetail as Detail } from '../../lib/api'
 import { useSession } from '../../data/session'
+import { useSede } from '../../data/sede'
 import { useToast } from '../../components/toast'
 import { Confirm, ErrorBox, Loading, PageHeader, SelectField, StatusBadge, TextField, useLoad } from '../../components/ui'
+import PlanLimitModal, { overPlan, type PlanLimitInfo } from '../../components/PlanLimitModal'
 import { colones, DURATION_LABEL, dueAfterPlanKey, dueText, longDate, PAY_METHODS, parseColones } from '../../lib/format'
 import RoutineTab from './RoutineTab'
 import MeasuresTab from '../measures/MeasuresTab'
@@ -48,6 +50,14 @@ export default function MemberDetail() {
             {m.leaveDate && <span className="font-bold text-late">{m.active ? `Se da de baja el ${longDate(m.leaveDate)}` : 'Dado de baja'}</span>}
           </span>
         }
+        action={
+          can('members:write') && (
+            <Link to={`/miembros/${m.id}/editar`} className="btn btn-primary btn-lg">
+              <Pencil size={18} aria-hidden />
+              Editar datos
+            </Link>
+          )
+        }
       />
 
       <div className="tabs mb-8" role="tablist" aria-label="Secciones del cliente">
@@ -71,14 +81,16 @@ export default function MemberDetail() {
 
 function Summary({ m, reload }: { m: Detail; reload: () => void }) {
   const { can } = useSession()
+  const { branches } = useSede()
   const toast = useToast()
   const nav = useNavigate()
-  const [ask, setAsk] = useState<'leave' | 'delete' | null>(null)
+  const [ask, setAsk] = useState<'leave' | 'delete' | 'confirm' | null>(null)
+  const [over, setOver] = useState<PlanLimitInfo | null>(null)
 
   const rows: Array<[string, string | null]> = [
     ['Correo', m.email],
     ['Cédula', m.idNumber ?? null],
-    ['Sede', m.branch?.name ?? null],
+    ['Gimnasio', m.branch?.name ?? null],
     ['Plan', m.plan ? `${m.plan.name} · ${DURATION_LABEL[m.plan.duration].toLowerCase()} · ${colones(m.plan.price)}` : null],
     ['Teléfono', m.phone ?? null],
     ['Fecha de nacimiento', m.birthDate ? longDate(m.birthDate, true) : null],
@@ -104,7 +116,19 @@ function Summary({ m, reload }: { m: Detail; reload: () => void }) {
           <div className="review-box">
             <strong>Por revisar</strong>
             <p>{m.reviewNotes}.</p>
-            <span>Corrija los datos con “Editar”; al guardar, el aviso desaparece.</span>
+            <span>Todavía no cuenta como cliente ni sale en el export. Corrija los datos con “Editar”, o confírmelo si ya está bien.</span>
+            {can('members:write') && (
+              <div className="mt-4 flex flex-wrap gap-3">
+                <button className="btn btn-primary btn-sm" onClick={() => setAsk('confirm')}>
+                  <Check size={15} aria-hidden />
+                  Confirmar como cliente
+                </button>
+                <Link to={`/miembros/${m.id}/editar`} className="btn btn-sm">
+                  <Pencil size={14} aria-hidden />
+                  Editar datos
+                </Link>
+              </div>
+            )}
           </div>
         )}
         {m.notes && (
@@ -112,12 +136,6 @@ function Summary({ m, reload }: { m: Detail; reload: () => void }) {
             <div className="mb-1 text-sm font-bold text-ink-2">Notas del entrenador</div>
             <p className="m-0 whitespace-pre-wrap">{m.notes}</p>
           </div>
-        )}
-        {can('members:write') && (
-          <Link to={`/miembros/${m.id}/editar`} className="btn mt-6">
-            <Pencil size={15} aria-hidden />
-            Editar datos
-          </Link>
         )}
       </section>
 
@@ -148,6 +166,31 @@ function Summary({ m, reload }: { m: Detail; reload: () => void }) {
         </section>
       )}
 
+      {ask === 'confirm' && (
+        <Confirm
+          title={`¿${m.fullName} es cliente?`}
+          confirmLabel="Sí, es cliente"
+          onClose={() => setAsk(null)}
+          onConfirm={async () => {
+            await api.confirmMember(m.id)
+            toast.show(`${m.fullName} quedó confirmado como cliente.`)
+            reload()
+            // Ahora es un cliente activo: si con esto la sede pasa de su plan, avisamos.
+            const branch = branches.find((b) => b.id === m.branchId)
+            if (branch) {
+              try {
+                const h = await api.home(m.branchId)
+                const info = overPlan(branch, h.total)
+                if (info) setOver(info)
+              } catch {
+                /* si falla el conteo, no molestamos */
+              }
+            }
+          }}
+        >
+          Dejará de estar “por revisar”: empezará a contar como cliente y saldrá en el export. Esto no cambia sus datos.
+        </Confirm>
+      )}
       {ask === 'leave' && (
         <Confirm
           title={`¿Dar de baja a ${m.fullName}?`}
@@ -189,6 +232,7 @@ function Summary({ m, reload }: { m: Detail; reload: () => void }) {
           Ya no aparecerá en ninguna lista.
         </Confirm>
       )}
+      {over && <PlanLimitModal info={over} onClose={() => setOver(null)} />}
     </div>
   )
 }
