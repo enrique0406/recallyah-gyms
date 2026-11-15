@@ -4,10 +4,8 @@ import * as api from '../lib/api'
 import type { GymSettings } from '../lib/api'
 import { useSession } from '../data/session'
 import { COUNTRIES, marketOf } from '../lib/markets'
+import { COLOR_PRESETS } from '../lib/brandColors'
 import { Modal, SelectField, TextField } from './ui'
-
-/** Paleta de arranque: cada gym elige una o pone la suya con el selector nativo. */
-const COLOR_PRESETS = ['#8e2f4b', '#2f6e8e', '#2f8e5a', '#b5802f', '#5a3f8e', '#2a1220']
 
 /**
  * Primer ingreso del propietario: ventana que no se cierra hasta que deje sus
@@ -17,6 +15,7 @@ export default function WelcomeModal({ gym, onDone }: { gym: GymSettings; onDone
   const { email } = useSession()
   const [first, ...rest] = (gym.ownerName ?? '').split(' ')
   const [f, setF] = useState({
+    gymName: /^mi gimnasio$/i.test(gym.name.trim()) ? '' : gym.name,
     firstName: first ?? '',
     lastName: rest.join(' '),
     ownerEmail: gym.ownerEmail ?? email ?? '',
@@ -37,6 +36,7 @@ export default function WelcomeModal({ gym, onDone }: { gym: GymSettings; onDone
     setError(null)
     const next: GymSettings = {
       ...gym,
+      name: f.gymName.trim(),
       ownerName: `${f.firstName.trim()} ${f.lastName.trim()}`,
       ownerEmail: f.ownerEmail.trim(),
       ownerPhone: f.ownerPhone.trim(),
@@ -78,7 +78,10 @@ export default function WelcomeModal({ gym, onDone }: { gym: GymSettings; onDone
           Para dejar su cuenta lista, cuéntenos quién es. Usaremos su teléfono solo para acompañarlo en el inicio.
         </p>
         <div className="grid grid-cols-2 gap-5 max-md:grid-cols-1">
-          <TextField label="Nombre" required value={f.firstName} onChange={set('firstName')} autoComplete="given-name" autoFocus />
+          <div className="col-span-2 max-md:col-span-1">
+            <TextField label="Nombre del gimnasio" required placeholder="Ej.: Gimnasio Fuerza Total" value={f.gymName} onChange={set('gymName')} autoFocus />
+          </div>
+          <TextField label="Nombre del dueño" required value={f.firstName} onChange={set('firstName')} autoComplete="given-name" />
           <TextField label="Apellidos" required value={f.lastName} onChange={set('lastName')} autoComplete="family-name" />
           <TextField label="Correo de contacto" type="email" required value={f.ownerEmail} onChange={set('ownerEmail')} autoComplete="email" />
           <TextField
@@ -95,7 +98,7 @@ export default function WelcomeModal({ gym, onDone }: { gym: GymSettings; onDone
             label="País"
             value={f.country}
             onChange={(e) => setF({ ...f, country: e.target.value, timezone: marketOf(e.target.value).zones[0][0] })}
-            hint="Define la moneda de sus cobros."
+            hint="Define el formato de su panel."
           >
             {COUNTRIES.map(([v, l]) => (
               <option key={v} value={v}>

@@ -7,40 +7,34 @@ import { useSede } from '../data/sede'
 
 type Key = Exclude<api.Onboarding['steps'][number]['key'], 'login'>
 
-/** Cada paso explica qué hacer y por qué importa, en el orden en que un gimnasio necesita arrancar. */
+/** Cada paso explica qué hacer y por qué importa, en el orden en que un gimnasio necesita arrancar.
+ *  Modelo “solo rutinas”: sin planes ni clientes. */
 const LESSONS: Record<Key, { title: string; why: string; how: string[]; to: string; go: string }> = {
   info: {
     title: 'Complete los datos de su gimnasio',
-    why: 'Es lo que ven sus clientes en la app: el nombre, dónde queda y cuándo abre.',
-    how: ['En Gimnasios, presione “Completar” en su gimnasio.', 'Presione “Completar datos” y responda los tres pasos: nombre y dirección, contacto, horario.', 'Al terminar verá aquí toda la información guardada.'],
+    why: 'Es lo que ven las personas en la app: el nombre, dónde queda y cuándo abre.',
+    how: ['En Mi gimnasio, presione “Completar” en su gimnasio.', 'Presione “Completar datos” y responda los tres pasos: nombre y dirección, contacto, horario.', 'Al terminar verá aquí toda la información guardada.'],
     to: '/mi-gimnasio',
-    go: 'Ir a Mis gimnasios',
+    go: 'Ir a Mi gimnasio',
   },
+  // Ocultos en modelo “solo rutinas” — el backend todavía los envía, pero se saltan.
   plans: {
-    title: 'Cree su primer plan',
-    why: 'Cada cliente tiene un plan, y de ahí sale cuánto se le cobra.',
-    how: ['Presione “Nuevo plan”.', 'Escriba un nombre, por ejemplo “Mensual”.', 'Ponga el precio y guarde.'],
-    to: '/planes',
-    go: 'Ir a Planes',
+    title: '', why: '', how: [], to: '/rutinas', go: '',
   },
   members: {
-    title: 'Registre a sus clientes',
-    why: 'Con ellos el panel le dice quién pagó y a quién cobrar.',
-    how: ['Uno por uno con “Nuevo cliente”, o todos juntos desde un Excel con “Importar”.', 'Elija su plan y la fecha de pago.'],
-    to: '/miembros',
-    go: 'Ir a Clientes',
+    title: '', why: '', how: [], to: '/rutinas', go: '',
   },
   routine: {
     title: 'Arme una rutina',
-    why: 'Se asigna al cliente y le llega a su app. Usted la arma una vez y la reutiliza.',
-    how: ['Presione “Nueva rutina”.', 'Cree una carpeta por día de entrenamiento (ej.: Brazo), marque sus días y agregue los ejercicios.', 'Después podrá asignarla desde la ficha de cada cliente.'],
+    why: 'Cuando alguien escanea el código QR, usted le asigna su rutina y la ve en la app.',
+    how: ['Presione “Nueva rutina”.', 'Cree una carpeta por día de entrenamiento (ej.: Brazo), marque sus días y agregue los ejercicios.', 'Después podrá asignarla a cada persona que escanee el código QR.'],
     to: '/rutinas',
     go: 'Ir a Rutinas',
   },
   qr: {
-    title: 'Identifique a sus clientes con el código QR',
-    why: 'El cliente escanea el código con la app y queda vinculado a este gimnasio: así usted lo identifica. Cada gimnasio tiene el suyo.',
-    how: ['Abra la pestaña “Código QR” del gimnasio.', 'Muéstrelo en recepción o imprímalo para que el cliente lo escanee.'],
+    title: 'Imprima el código QR',
+    why: 'La persona escanea el código con la app y queda vinculada a este gimnasio. Usted le asigna su rutina y la ve en el celular.',
+    how: ['Abra la pestaña “Código QR” del gimnasio.', 'Imprímalo y péguelo en recepción o en el gimnasio.'],
     to: '/mi-gimnasio',
     go: 'Ir al código QR',
   },
@@ -95,7 +89,8 @@ export default function TutorialCoach() {
   }, [enabled, pathname, search, gym?.id, sedeId])
 
   if (!enabled || !guide || guide.complete) return null
-  const todo = guide.steps.filter((s) => s.key !== 'login')
+  // Modelo "solo rutinas": los pasos de planes y clientes no aplican.
+  const todo = guide.steps.filter((s) => s.key !== 'login' && s.key !== 'plans' && s.key !== 'members')
   const current = todo.find((s) => !s.done)
   if (!current) return null
   const lesson = LESSONS[current.key as Key]

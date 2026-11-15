@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
-import { longDate, todayKey } from '../lib/format'
+import { addDaysKey, addMonthsKey, longDate, todayKey } from '../lib/format'
 
 const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
-const DOW = ['L', 'K', 'M', 'J', 'V', 'S', 'D']
+const DOW = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
 const YEARS_PER_PAGE = 12
 
 const key = (y: number, m: number, d: number) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
@@ -21,6 +21,8 @@ interface Props {
   max?: string
   required?: boolean
   hint?: string
+  /** Días ("YYYY-MM-DD") a marcar con un punto, p. ej. los que ya tienen medición. */
+  marked?: string[]
 }
 
 /**
@@ -30,7 +32,7 @@ interface Props {
  * selects): tocando el encabezado se entra a "meses" y de ahí a "años",
  * igual que elegir un día.
  */
-export default function DateField({ label, value, onChange, min, max, required, hint }: Props) {
+export default function DateField({ label, value, onChange, min, max, required, hint, marked }: Props) {
   const id = useId()
   const box = useRef<HTMLDivElement>(null)
   const pop = useRef<HTMLDivElement>(null)
@@ -94,6 +96,7 @@ export default function DateField({ label, value, onChange, min, max, required, 
   const first = new Date(pos.y, pos.m, 1)
   const lead = (first.getDay() + 6) % 7 // semana empieza en lunes
   const daysInMonth = new Date(pos.y, pos.m + 1, 0).getDate()
+  const markedSet = new Set((marked ?? []).map((d) => d.slice(0, 10)))
   const off = (k: string) => (min !== undefined && k < min) || (max !== undefined && k > max)
 
   return (
@@ -170,6 +173,8 @@ export default function DateField({ label, value, onChange, min, max, required, 
                     disabled={off(k)}
                     aria-pressed={k === value}
                     aria-current={k === today ? 'date' : undefined}
+                    data-marked={markedSet.has(k) ? 'true' : undefined}
+                    title={markedSet.has(k) ? 'Ya hay una medición este día' : undefined}
                     onClick={() => pick(k)}
                   >
                     {i + 1}
@@ -201,10 +206,16 @@ export default function DateField({ label, value, onChange, min, max, required, 
 
           {mode === 'days' && (
             <div className="datefield-foot">
-              {!off(today) && (
-                <button type="button" className="btn btn-link" onClick={() => pick(today)}>
-                  Hoy
-                </button>
+              {[
+                ['Hoy', today],
+                ['Hace 1 semana', addDaysKey(today, -7)],
+                ['Hace 1 mes', addMonthsKey(today, -1)],
+              ].map(([t, k]) =>
+                off(k) ? null : (
+                  <button key={t} type="button" className="btn btn-link" onClick={() => pick(k)}>
+                    {t}
+                  </button>
+                ),
               )}
               {!required && value && (
                 <button type="button" className="btn btn-link" onClick={() => pick('')}>

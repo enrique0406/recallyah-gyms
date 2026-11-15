@@ -16,10 +16,9 @@ export function QrCode({ value, size = 160, label }: { value: string; size?: num
 
 const POSTER_STEPS = [
   'Escanea el código QR',
-  'Descarga la app',
-  'Ingresa el correo del gimnasio',
-  'Plan gratis de Recallyah',
-  'Disfruta',
+  'Descarga la app Recallyah',
+  'Ingresa tu correo',
+  'Recibe tu rutina',
 ]
 
 /** Cartel para pegar en recepción (carta/A4 vertical). Solo se ve al imprimir. */

@@ -6,6 +6,7 @@ import App from './App'
 import { SessionProvider } from './data/session'
 import { ToastProvider } from './components/toast'
 import './index.css'
+import './theme-apple.css'
 
 // Tema elegido en este navegador (claro/oscuro), antes de pintar nada.
 try {

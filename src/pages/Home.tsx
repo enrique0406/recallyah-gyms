@@ -16,10 +16,12 @@ import {
 } from 'lucide-react'
 import { MetricCard } from '../components/board'
 import BoardHeader from '../components/BoardHeader'
+import WaButton from '../components/WaButton'
 import { useSession } from '../data/session'
 import { useSede } from '../data/sede'
 import * as api from '../lib/api'
 import { colones, dueText } from '../lib/format'
+import { payReminder, waUrl } from '../lib/whatsapp'
 import { timeText } from './classes/Classes'
 
 // Hoy: guía de inicio mientras el gym está vacío y, con datos, lo que hay que atender.
@@ -36,6 +38,7 @@ export default function Home() {
   const nav = useNavigate()
   const { can, gym } = useSession()
   const [tick, setTick] = useState(0)
+  const [refreshing, setRefreshing] = useState(false)
   const [summary, setSummary] = useState<api.HomeSummary | null>(null)
   const [guide, setGuide] = useState<api.Onboarding | null>(null)
   const [classes, setClasses] = useState<api.GymClassRow[] | null>(null)
@@ -54,11 +57,21 @@ export default function Home() {
   const busy = money && !summary
   const m = summary
 
+  // Actualizar: muestra el skeleton al menos 1 s para que se note que recargó
+  // (si no, el dato se reemplaza al instante y parece que no pasó nada).
+  const refrescar = () => {
+    if (refreshing) return
+    setRefreshing(true)
+    setTick((t) => t + 1)
+    setTimeout(() => setRefreshing(false), 1000)
+  }
+  const cargando = busy || refreshing
+
   return (
     <>
       <BoardHeader>
-        <button className="btn" onClick={() => setTick((t) => t + 1)} disabled={busy}>
-          <RotateCw size={17} className={busy ? 'animate-spin' : ''} aria-hidden />
+        <button className="btn" onClick={refrescar} disabled={cargando}>
+          <RotateCw size={17} className={cargando ? 'animate-spin' : ''} aria-hidden />
           <span className="max-sm:sr-only">Actualizar</span>
         </button>
       </BoardHeader>
@@ -73,7 +86,7 @@ export default function Home() {
               icon={<CalendarClock size={20} strokeWidth={2.2} />}
               color="dorado"
               value={m?.soon}
-              loading={!m}
+              loading={!m || refreshing}
               onClick={() => nav('/miembros?filtro=soon')}
             />
             <MetricCard size="sm"
@@ -82,7 +95,7 @@ export default function Home() {
               color="coral"
               value={m && colones(m.toCollect)}
               hint="Vencidos y por vencer"
-              loading={!m}
+              loading={!m || refreshing}
               delay={40}
               onClick={() => nav('/miembros?filtro=overdue')}
             />
@@ -92,18 +105,18 @@ export default function Home() {
               color="verde"
               value={m && colones(m.expectedIncome)}
               hint="Según los planes de sus clientes"
-              loading={!m}
+              loading={!m || refreshing}
               delay={80}
             />
-            <MetricCard size="sm" label="Clientes activos" icon={<UserCheck size={20} strokeWidth={2.2} />} color="verde" value={m?.total} loading={!m} onClick={() => nav('/miembros')} />
-            <MetricCard size="sm" label="Ingreso promedio" icon={<Wallet size={20} strokeWidth={2.2} />} color="dorado" value={m && colones(m.avgIncome)} hint="por cliente al mes" loading={!m} delay={80} />
-            <MetricCard size="sm" label="Pagaron este mes" icon={<CreditCard size={20} strokeWidth={2.2} />} color="gko" value={m?.paidThisMonth} loading={!m} delay={120} />
+            <MetricCard size="sm" label="Clientes activos" icon={<UserCheck size={20} strokeWidth={2.2} />} color="verde" value={m?.total} loading={!m || refreshing} onClick={() => nav('/miembros')} />
+            <MetricCard size="sm" label="Ingreso promedio" icon={<Wallet size={20} strokeWidth={2.2} />} color="dorado" value={m && colones(m.avgIncome)} hint="por cliente al mes" loading={!m || refreshing} delay={80} />
+            <MetricCard size="sm" label="Pagaron este mes" icon={<CreditCard size={20} strokeWidth={2.2} />} color="gko" value={m?.paidThisMonth} loading={!m || refreshing} delay={120} />
             <MetricCard size="sm"
               label="Membresías vencidas"
               icon={<AlertTriangle size={20} strokeWidth={2.2} />}
               tone="alert"
               value={m?.overdue}
-              loading={!m}
+              loading={!m || refreshing}
               delay={160}
               onClick={() => nav('/miembros?filtro=overdue')}
             />
@@ -113,7 +126,7 @@ export default function Home() {
               color="coral"
               value={m?.withRoutine}
               hint={m && `${m.total ? Math.round((m.withRoutine / m.total) * 100) : 0}% de los activos`}
-              loading={!m}
+              loading={!m || refreshing}
               delay={200}
               onClick={() => nav('/miembros?filtro=noroutine')}
             />
@@ -122,7 +135,7 @@ export default function Home() {
       )}
 
       <div className="home-cols">
-        {money && <Pending data={due} />}
+        {money && <Pending data={due} gymName={guideName} />}
         <Upcoming classes={classes} />
       </div>
     </>
@@ -234,7 +247,7 @@ function Upcoming({ classes }: { classes: api.GymClassRow[] | null }) {
 }
 
 /** Clientes con la mensualidad vencida o por vencer, para cobrar: lo más atrasado primero. */
-function Pending({ data }: { data: api.Collections | null }) {
+function Pending({ data, gymName }: { data: api.Collections | null; gymName: string }) {
   const list = (data?.items ?? []).slice(0, 6)
   return (
     <section aria-label="Pendientes por pagar">
@@ -266,6 +279,11 @@ function Pending({ data }: { data: api.Collections | null }) {
                 <span className="min-w-0">
                   <span className="block truncate text-base font-bold text-ink">{c.fullName}</span>
                   <span className="block truncate text-sm text-ink-2">{c.planName ?? 'Sin plan'}</span>
+                  {c.phone && (
+                    <span className="mt-1.5 inline-block">
+                      <WaButton url={waUrl(c.phone, payReminder(gymName, c.fullName, c.status) ?? undefined)} label={`Avisar a ${c.fullName} por WhatsApp`} />
+                    </span>
+                  )}
                 </span>
                 <span className={`pend-badge ${c.status === 'overdue' ? 'is-late' : 'is-soon'}`}>{dueText(c.dueDate)}</span>
                 <span className="w-28 text-right font-bold tabular-nums text-ink max-sm:hidden">{c.amount != null ? colones(c.amount) : '—'}</span>

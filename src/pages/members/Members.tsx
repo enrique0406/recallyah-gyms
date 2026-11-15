@@ -27,7 +27,7 @@ import {
 import { dueText, longDate } from "../../lib/format";
 import { exportClients } from "../../lib/excel";
 
-type Tab = MemberFilter | "requests" | "inbody";
+type Tab = MemberFilter | "requests" | "inbody" | "pareja" | "familiar";
 
 // Lo de todos los días, a la vista. Lo demás aparece solo cuando hace falta.
 const MAIN: Array<{ id: Tab; label: string }> = [
@@ -52,6 +52,9 @@ export default function Members() {
   const filter = (params.get("filtro") as Tab) || "all";
   const requests = filter === "requests";
   const inbody = filter === "inbody";
+  // Filtro por tipo de membresía (pareja / familiar): se resuelve en el cliente
+  // sobre la lista "Todos", porque el servidor filtra por estado de cobro, no por tipo.
+  const kindFilter = filter === "pareja" || filter === "familiar" ? filter : null;
   // ?buscar=Nombre llega desde el "Más info" del Inicio.
   const [q, setQ] = useState(() => params.get("buscar") ?? "");
   const [debounced, setDebounced] = useState(q);
@@ -66,9 +69,14 @@ export default function Members() {
     () =>
       requests || inbody
         ? Promise.resolve([])
-        : api.members(filter as MemberFilter, debounced, sedeId),
+        : api.members(kindFilter ? "all" : (filter as MemberFilter), debounced, sedeId),
     [filter, debounced, sedeId],
   );
+  // Qué planes de pareja / familiar existen, para mostrar (o no) esas pestañas.
+  const { data: plans } = useLoad(api.plans, []);
+  const hasKind = (k: "pareja" | "familiar") => (plans ?? []).some((p) => p.active && p.kind === k);
+  // Lo que se ve: si hay filtro por tipo, se recorta la lista "Todos" por el tipo de plan.
+  const list = kindFilter && data ? data.filter((m) => m.plan?.kind === kindFilter) : data;
   // Contadores de las pestañas que piden atención.
   const { data: join, reload: reloadJoin } = useLoad(
     () => api.joinSummary(),
@@ -92,6 +100,12 @@ export default function Members() {
         (id) => id === filter || (id === "review" && (home?.toReview ?? 0) > 0),
       )
       .map((id) => ({ id, label: EXTRA[id]! })),
+    ...([
+      ["pareja", "En pareja"],
+      ["familiar", "Familiar"],
+    ] as Array<["pareja" | "familiar", string]>)
+      .filter(([id]) => id === filter || hasKind(id))
+      .map(([id, label]) => ({ id: id as Tab, label })),
   ];
   const badge = (id: Tab) =>
     id === "requests"
@@ -105,10 +119,10 @@ export default function Members() {
   const toast = useToast();
   const doExport = () => {
     setConfirmExport(false);
-    if (!data) return;
+    if (!list) return;
     // Los "por revisar" aún no son clientes confirmados: no van en el export.
-    const ready = data.filter((m) => !m.reviewNotes);
-    const skipped = data.length - ready.length;
+    const ready = list.filter((m) => !m.reviewNotes);
+    const skipped = list.length - ready.length;
     if (ready.length === 0) {
       toast.show("No hay clientes confirmados para exportar. Confirme primero los “por revisar”.");
       return;
@@ -141,8 +155,8 @@ export default function Members() {
         subtitle={
           requests || inbody
             ? undefined
-            : data
-              ? `${data.length} ${data.length === 1 ? "cliente" : "clientes"} en esta lista`
+            : list
+              ? `${list.length} ${list.length === 1 ? "cliente" : "clientes"} en esta lista`
               : undefined
         }
         action={
@@ -150,7 +164,7 @@ export default function Members() {
             <div className="flex flex-wrap gap-3">
               <button
                 className="btn"
-                disabled={requests || inbody || !data || data.length === 0}
+                disabled={requests || inbody || !list || list.length === 0}
                 onClick={() => (multi ? setConfirmExport(true) : doExport())}
               >
                 <Download size={18} aria-hidden />
@@ -221,7 +235,7 @@ export default function Members() {
         <ErrorBox text={error} onRetry={reload} />
       )}
 
-      {!requests && !inbody && data && data.length === 0 && (
+      {!requests && !inbody && list && list.length === 0 && (
         <Empty
           title={
             debounced
@@ -235,7 +249,7 @@ export default function Members() {
         </Empty>
       )}
 
-      {!requests && !inbody && data && data.length > 0 && (
+      {!requests && !inbody && list && list.length > 0 && (
         <div
           className="panel overflow-hidden"
           role="list"
@@ -255,7 +269,7 @@ export default function Members() {
             <span>Rutina</span>
             <span>App</span>
           </div>
-          {data.map((m) => (
+          {list.map((m) => (
             <Link
               key={m.id}
               to={`/miembros/${m.id}`}

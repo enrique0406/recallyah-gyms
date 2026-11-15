@@ -3,56 +3,21 @@ import { ExternalLink, Printer } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import * as api from '../../lib/api'
 import type { Branch, GymSettings } from '../../lib/api'
-import { useToast } from '../../components/toast'
-import { ErrorBox, Loading, SelectField, useLoad } from '../../components/ui'
+import { ErrorBox, Loading, useLoad } from '../../components/ui'
 import { QrCode, QrPoster } from '../../components/QrCode'
-import { PLAN_LABEL, qrUrl } from '../../lib/qr'
+import { qrUrl } from '../../lib/qr'
 import SearchBox, { matches } from '../../components/SearchBox'
 
-/** Configuración: los avisos de vencimiento y los códigos QR de todas las sedes con su plan. */
-export default function GymConfig({ gym, onChange }: { gym: GymSettings; onChange: (g: GymSettings) => void }) {
+/** Configuración: los códigos QR de todas las sedes. Modelo "solo rutinas". */
+export default function GymConfig({ gym }: { gym: GymSettings; onChange: (g: GymSettings) => void }) {
   return (
     <div className="flex flex-col gap-6">
-      <Reminders gym={gym} onChange={onChange} />
       <QrList gymName={gym.name} />
     </div>
   )
 }
 
-function Reminders({ gym, onChange }: { gym: GymSettings; onChange: (g: GymSettings) => void }) {
-  const toast = useToast()
-  const [days, setDays] = useState(String(gym.reminderDays))
-  return (
-    <section>
-      <h2 className="mb-3 text-xl">Avisos de vencimiento</h2>
-      <div className="panel flex flex-wrap items-end gap-6 p-5">
-        <SelectField
-          label="Marcar “por vencer” cuántos días antes"
-          value={days}
-          onChange={async (e) => {
-            setDays(e.target.value)
-            try {
-              await api.saveConfig(Number(e.target.value))
-              onChange({ ...gym, reminderDays: Number(e.target.value) })
-              toast.show('Guardado.')
-            } catch (err) {
-              toast.error(err instanceof Error ? err.message : 'No se pudo guardar.')
-            }
-          }}
-          hint="Con esto se arma la lista de “a quién cobrar”."
-        >
-          {[3, 5, 7, 10, 14, 21, 30].map((n) => (
-            <option key={n} value={n}>
-              {n} días
-            </option>
-          ))}
-        </SelectField>
-      </div>
-    </section>
-  )
-}
-
-/** Un código QR por sede, cada uno con su plan de Recallyah y sus clientes. */
+/** Un código QR por sede. Modelo "solo rutinas": sin plan. */
 function QrList({ gymName }: { gymName: string }) {
   const { data, error, loading, reload } = useLoad(api.branches, [])
   const [printing, setPrinting] = useState<Branch | null>(null)
@@ -75,7 +40,7 @@ function QrList({ gymName }: { gymName: string }) {
   return (
     <section>
       <h2 className="mb-1 text-xl">Códigos QR</h2>
-      <p className="mb-3 text-ink-2">Uno por gimnasio. Péguelo en recepción: el cliente lo escanea con la app Recallyah.</p>
+      <p className="mb-3 text-ink-2">Uno por gimnasio. Péguelo en recepción: la persona lo escanea con la app Recallyah.</p>
       {every.length > 4 && (
         <div className="mb-3">
           <SearchBox value={q} onChange={setQ} placeholder="Buscar gimnasio" />
@@ -92,12 +57,9 @@ function QrList({ gymName }: { gymName: string }) {
                 <h3 className="sede-name">{b.name}</h3>
                 {b.isMain && <span className="sede-tag">Principal</span>}
               </div>
-              <p className="qr-plan">
-                Plan: <strong>{PLAN_LABEL[b.plan]}</strong>
-              </p>
               <p className="sede-meta">
                 <span>
-                  {b.members} {b.members === 1 ? 'cliente' : 'clientes'}
+                  {b.members} {b.members === 1 ? 'persona' : 'personas'}
                 </span>
                 {b.address && <span>{b.address}</span>}
               </p>

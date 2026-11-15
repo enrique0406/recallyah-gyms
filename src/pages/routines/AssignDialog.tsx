@@ -5,8 +5,8 @@ import { Loading, Modal, StatusBadge, useLoad } from "../../components/ui";
 import { todayKey } from "../../lib/format";
 
 /**
- * "Asignar": se eligen uno o varios clientes (con "Seleccionar todos"), la fecha de inicio
- * y listo. Cada cliente recibe su propia copia; si ya tiene esta rutina, se avisa antes.
+ * "Asignar": se eligen una o varias personas (con "Seleccionar todos"), la fecha de inicio
+ * y listo. Cada persona recibe su propia copia; si ya tiene esta rutina, se avisa antes.
  */
 export default function AssignDialog({
   routine,
@@ -102,7 +102,7 @@ export default function AssignDialog({
         <input
           className="input min-w-[200px] flex-1"
           type="search"
-          placeholder="Buscar cliente"
+          placeholder="Buscar persona"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           autoFocus
@@ -151,11 +151,11 @@ export default function AssignDialog({
           </label>
         ))}
         {data && rows.length === 0 && (
-          <p className="p-5 text-ink-2">No hay clientes con ese nombre.</p>
+          <p className="p-5 text-ink-2">No hay personas con ese nombre.</p>
         )}
       </div>
       <p className="mt-3 text-sm text-ink-2">
-        Cada cliente recibe su propia copia, que se puede ajustar sin cambiar la
+        Cada persona recibe su propia copia, que se puede ajustar sin cambiar la
         de los demás. Si ya tenía otras rutinas, las conserva.
       </p>
       {error && <p className="mt-3 font-bold text-late">{error}</p>}
@@ -171,8 +171,8 @@ export default function AssignDialog({
           {busy
             ? "Asignando…"
             : picked.size <= 1
-              ? "Asignar a 1 cliente"
-              : `Asignar a ${picked.size} clientes`}
+              ? "Asignar a 1 persona"
+              : `Asignar a ${picked.size} personas`}
         </button>
       </div>
     </Modal>

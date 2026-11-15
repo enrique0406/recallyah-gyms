@@ -83,6 +83,7 @@ export const MUSCLE_LABEL: Record<MuscleGroup, string> = {
   ARMS: 'Brazo',
   CORE: 'Abdomen',
   CARDIO: 'Cardio',
+  FULL_BODY: 'Full body',
 }
 export const MUSCLES = Object.keys(MUSCLE_LABEL) as MuscleGroup[]
 

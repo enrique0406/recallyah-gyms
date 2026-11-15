@@ -42,7 +42,8 @@ export function configureApi(next: typeof auth) {
 }
 
 async function request<T>(method: Method, path: string, body?: unknown, extraHeaders: Record<string, string> = {}): Promise<T> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json', ...extraHeaders }
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData
+  const headers: Record<string, string> = { ...(isForm ? {} : { 'Content-Type': 'application/json' }), ...extraHeaders }
   if (auth.token) headers.Authorization = `Bearer ${auth.token}`
   if (auth.gymId) headers['X-Gym-Id'] = auth.gymId
   let res: Response
@@ -50,7 +51,7 @@ async function request<T>(method: Method, path: string, body?: unknown, extraHea
     res = await fetch(`${API_URL}${path}`, {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
     })
   } catch {
     throw new ApiError(0, 'Sin conexión. Revise el internet e intente de nuevo.')
@@ -85,7 +86,8 @@ export type Permission =
   | 'staff:delete'
 export type PayStatus = 'ok' | 'soon' | 'overdue'
 export type MemberFilter = 'all' | 'ok' | 'soon' | 'overdue' | 'noroutine' | 'left' | 'review'
-export type MuscleGroup = 'CHEST' | 'BACK' | 'LEGS' | 'SHOULDERS' | 'ARMS' | 'CORE' | 'CARDIO'
+export type MuscleGroup = 'CHEST' | 'BACK' | 'LEGS' | 'SHOULDERS' | 'ARMS' | 'CORE' | 'CARDIO' | 'FULL_BODY'
+export type RoutineLevel = 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED'
 export type QuestionType = 'TEXT' | 'CHOICE' | 'NUMBER'
 
 export interface MyGym {
@@ -143,6 +145,12 @@ export interface PlanRef {
   name: string
   price: number
   duration: PlanDuration
+  kind?: PlanKind
+}
+export interface GroupMember {
+  id: string
+  fullName: string
+  planName: string | null
 }
 
 export interface MemberInput {
@@ -190,6 +198,8 @@ export interface MemberDetail extends MemberInput {
   usesApp: boolean
   routine: RoutineRef | null
   plan: PlanRef | null
+  /** Integrantes del mismo plan (pareja / familiar), sin incluirse a sí mismo. */
+  group: GroupMember[]
   branch: { id: string; name: string } | null
   payments: Payment[]
 }
@@ -205,7 +215,10 @@ export interface Exercise {
   id: string
   name: string
   muscleGroup: MuscleGroup
+  /** Imagen o GIF de referencia. */
   mediaUrl: string | null
+  /** Link de YouTube que pega el entrenador. */
+  youtubeUrl?: string | null
 }
 
 export interface RoutineExercise {
@@ -214,6 +227,7 @@ export interface RoutineExercise {
   name: string
   muscleGroup: MuscleGroup
   mediaUrl: string | null
+  youtubeUrl?: string | null
   sets: number
   reps: number
   restSec: number
@@ -232,6 +246,8 @@ export interface RoutineBlock {
 export interface Routine {
   id: string
   name: string
+  focus: MuscleGroup | null
+  level: RoutineLevel | null
   /** Sede para la que sirve; null = todas. */
   branchId: string | null
   isTemplate: boolean
@@ -242,6 +258,8 @@ export interface Routine {
 export interface RoutineSummary {
   id: string
   name: string
+  focus: MuscleGroup | null
+  level: RoutineLevel | null
   branchId: string | null
   days: number[]
   updatedAt: string
@@ -357,11 +375,19 @@ export interface Branch {
 export type BranchInput = Pick<Branch, 'name'> &
   Partial<Pick<Branch, 'address' | 'phone' | 'hours' | 'managerName' | 'email' | 'whatsapp' | 'reference' | 'services' | 'schedule' | 'active'>>
 
+export type PlanKind = 'individual' | 'pareja' | 'familiar' | 'estudiante' | 'otro'
 export interface Plan {
   id: string
   name: string
   duration: PlanDuration
   price: number
+  kind: PlanKind
+  /** Precio de oferta (null = sin oferta). */
+  offerPrice: number | null
+  /** Hasta cuándo vale la oferta (ISO, null = sin fecha límite). */
+  offerUntil: string | null
+  /** La oferta sigue vigente hoy. */
+  offerActive: boolean
   active: boolean
   branchId: string | null
   branchName: string | null
@@ -371,6 +397,9 @@ export interface PlanInput {
   name: string
   duration: PlanDuration
   price: number
+  kind?: PlanKind
+  offerPrice?: number | null
+  offerUntil?: string | null
   branchId?: string | null
   active?: boolean
 }
@@ -487,6 +516,8 @@ export const scheduleLeave = (id: string) => post<{ leaveDate: string }>(`/gym/m
 export const cancelLeave = (id: string) => del<{ ok: true }>(`/gym/members/${id}/leave`)
 export const deleteMember = (id: string) => del<{ ok: true }>(`/gym/members/${id}`)
 export const restoreMember = (id: string) => post<{ ok: true }>(`/gym/members/${id}/restore`)
+export const linkGroupMember = (id: string, memberId: string) => post<{ ok: true }>(`/gym/members/${id}/group`, { memberId })
+export const unlinkGroupMember = (id: string, memberId: string) => del<{ ok: true }>(`/gym/members/${id}/group/${memberId}`)
 
 // ── Ejercicios y rutinas ─────────────────────────────────────────────────────
 
@@ -495,15 +526,24 @@ export const createExercise = (e: Omit<Exercise, 'id'>) => post<Exercise>('/gym/
 export const updateExercise = (id: string, e: Omit<Exercise, 'id'>) => put<Exercise>(`/gym/exercises/${id}`, e)
 export const importExercises = (rows: Array<{ name: string; muscleGroup: MuscleGroup; mediaUrl?: string | null }>) =>
   post<{ created: number; skipped: number }>('/gym/exercises/import', { rows })
+export function uploadExerciseImage(file: File) {
+  const f = new FormData()
+  f.append('file', file)
+  return request<{ url: string }>('POST', '/gym/exercises/upload', f)
+}
+export const seedBaseLibrary = () => post<{ created: number; skipped: number }>('/gym/exercises/seed-base')
 export const deleteExercise = (id: string) => del<{ ok: true }>(`/gym/exercises/${id}`)
 export const restoreExercise = (id: string) => post<{ ok: true }>(`/gym/exercises/${id}/restore`)
 
 export const routines = (branchId?: string | null) => get<RoutineSummary[]>(`/gym/routines${branchId ? `?branchId=${encodeURIComponent(branchId)}` : ''}`)
 export const routine = (id: string) => get<Routine>(`/gym/routines/${id}`)
 
-function routineBody(r: { name: string; blocks: RoutineBlock[]; branchId?: string | null }) {
+type RoutineSave = { name: string; blocks: RoutineBlock[]; branchId?: string | null; focus?: MuscleGroup | null; level?: RoutineLevel | null }
+
+function routineBody(r: RoutineSave) {
   return {
     name: r.name,
+    ...(r.focus && r.level && { focus: r.focus, level: r.level }),
     ...(r.branchId !== undefined && { branchId: r.branchId }),
     blocks: r.blocks.map((b) => ({
       name: b.name,
@@ -518,9 +558,9 @@ function routineBody(r: { name: string; blocks: RoutineBlock[]; branchId?: strin
     })),
   }
 }
-export const createRoutine = (r: { name: string; blocks: RoutineBlock[]; branchId?: string | null }) =>
+export const createRoutine = (r: RoutineSave) =>
   post<{ id: string }>('/gym/routines', routineBody(r))
-export const saveRoutine = (id: string, r: { name: string; blocks: RoutineBlock[]; branchId?: string | null }) =>
+export const saveRoutine = (id: string, r: RoutineSave) =>
   put<{ id: string }>(`/gym/routines/${id}`, routineBody(r))
 export const duplicateRoutine = (id: string) => post<{ id: string }>(`/gym/routines/${id}/duplicate`)
 export const archiveRoutine = (id: string) => del<{ ok: true }>(`/gym/routines/${id}`)
@@ -623,6 +663,19 @@ export const qrPrinted = (branchId: string) => post<{ ok: true }>('/gym/qr/print
 export const saveConfig = (reminderDays: number) => put<{ ok: true }>('/gym/settings/config', { reminderDays })
 export const changeStaffRole = (id: string, role: Role) => patch<{ ok: true }>(`/gym/staff/${id}`, { role })
 export const removeStaff = (id: string) => del<{ ok: true }>(`/gym/staff/${id}`)
+
+// ── Solicitudes de mejora (Perfil → Solicitudes) ───────────────────────────
+export type ImprovementCategory = 'clientes' | 'rutinas' | 'clases' | 'cobros' | 'app' | 'otro'
+export interface Improvement {
+  id: string
+  category: ImprovementCategory
+  message: string
+  status: 'open' | 'read' | 'done'
+  createdAt: string
+}
+export const improvements = () => get<Improvement[]>('/gym/improvements')
+export const sendImprovement = (category: ImprovementCategory, message: string) =>
+  post<{ id: string }>('/gym/improvements', { category, message })
 
 // ── Solicitudes de la app (QR escaneado por alguien que no está en la lista) ──
 

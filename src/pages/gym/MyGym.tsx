@@ -8,16 +8,12 @@ import { useToast } from '../../components/toast'
 import { ErrorBox, Loading, useLoad } from '../../components/ui'
 import BranchWizard from './BranchWizard'
 import SearchBox, { matches } from '../../components/SearchBox'
-import { PLAN_LABEL } from '../../lib/qr'
 import { sedeColor } from '../../lib/sedeColor'
-import Team from './Team'
 import GymConfig from './GymConfig'
-import History from './History'
-import BillingSummary from './BillingSummary'
 
-type Tab = 'gimnasio' | 'equipo' | 'config' | 'historial'
+type Tab = 'gimnasio' | 'config'
 
-/** "Mi gimnasio": sus sedes, su equipo, la configuración y el historial, en pestañas. */
+/** "Mi gimnasio": sedes (QR, color/etiqueta de marca) y configuración. Modelo "solo rutinas". */
 export default function MyGym() {
   const { can } = useSession()
   const [params, setParams] = useSearchParams()
@@ -25,9 +21,7 @@ export default function MyGym() {
 
   const tabs: Array<{ id: Tab; label: string; show: boolean }> = [
     { id: 'gimnasio', label: 'Gimnasios', show: true },
-    { id: 'equipo', label: 'Equipo', show: can('staff:write') },
     { id: 'config', label: 'Configuración', show: can('settings') },
-    { id: 'historial', label: 'Historial', show: can('settings') },
   ]
   const visible = tabs.filter((t) => t.show)
   const tab = (visible.find((t) => t.id === params.get('tab'))?.id ?? 'gimnasio') as Tab
@@ -39,9 +33,9 @@ export default function MyGym() {
     <>
       <header className="gym-hero">
         <p className="gym-hero-kicker">{data.name}</p>
-        <h1>Mis gimnasios</h1>
+        <h1>Mi gimnasio</h1>
       </header>
-      <div className="tabs tabs-xl mb-8" role="tablist" aria-label="Secciones de Mis gimnasios">
+      <div className="tabs tabs-xl mb-8" role="tablist" aria-label="Secciones de Mi gimnasio">
         {visible.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} className="tab" onClick={() => setParams({ tab: t.id }, { replace: true })}>
             {t.label}
@@ -50,14 +44,9 @@ export default function MyGym() {
       </div>
 
       {tab === 'gimnasio' && (
-        <>
-          {can('settings') && <BillingSummary />}
-          <BranchesSection editable={can('gym:edit')} country={data.country} onChanged={reload} />
-        </>
+        <BranchesSection editable={can('gym:edit')} country={data.country} onChanged={reload} />
       )}
-      {tab === 'equipo' && <Team />}
       {tab === 'config' && <GymConfig gym={data} onChange={(g) => setData(g)} />}
-      {tab === 'historial' && <History />}
     </>
   )
 }
@@ -132,11 +121,7 @@ function BranchesSection({ editable, country, onChanged }: { editable: boolean; 
               </div>
               <span className="sede-count">
                 <strong>{b.members}</strong>
-                <small>{b.members === 1 ? 'cliente' : 'clientes'}</small>
-              </span>
-              <span className="sede-plan">
-                <small>Plan</small>
-                {PLAN_LABEL[b.plan]}
+                <small>{b.members === 1 ? 'persona' : 'personas'}</small>
               </span>
               {pending(b) ? (
                 <Link to={`/mi-gimnasio/sedes/${b.id}`} className="btn btn-primary sede-cta no-underline">

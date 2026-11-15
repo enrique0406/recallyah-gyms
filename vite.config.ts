@@ -8,5 +8,9 @@ export default defineConfig({
   server: {
     port: 5191,
     strictPort: true,
+    host: true,
+    // Para abrir desde un celular en la misma red: el navegador pide /api al
+    // dev server y este lo reenvía al backend (sin CORS ni IP fija).
+    proxy: { '/api': 'http://localhost:8787' },
   },
 })

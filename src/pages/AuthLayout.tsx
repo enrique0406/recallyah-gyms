@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { CalendarDays, Dumbbell, Wallet } from 'lucide-react'
+import { Dumbbell, QrCode, Flame } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
 /** Marco de las pantallas sin sesión (entrar, invitación, olvidé mi contraseña). */
@@ -9,11 +9,11 @@ export interface Pitch {
 }
 
 const DEFAULT_PITCH: Pitch = {
-  headline: 'Su gimnasio, en orden y en un solo lugar.',
+  headline: 'Rutinas simples y efectivas.',
   points: [
-    { icon: Wallet, text: 'Mensualidades y vencimientos al día' },
-    { icon: Dumbbell, text: 'Rutinas que llegan a la app de cada cliente' },
-    { icon: CalendarDays, text: 'Clases, medidas y avance' },
+    { icon: Dumbbell, text: 'Cree rutinas y asígnelas en menos de un minuto' },
+    { icon: QrCode, text: 'Sus personas las ven directo en la app' },
+    { icon: Flame, text: 'Rachas que los hacen volver' },
   ],
 }
 

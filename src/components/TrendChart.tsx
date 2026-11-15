@@ -54,8 +54,18 @@ export default function TrendChart({ title, unit, points }: { title: string; uni
       <figcaption className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
         <span className="text-lg font-bold">{title}</span>
         {geo.xy.length > 1 && (
-          <span className="text-ink-2">
-            {diff === 0 ? 'Sin cambios' : `${diff > 0 ? 'Subió' : 'Bajó'} ${fmt(Math.abs(diff))} ${unit}`} desde el {shortDate(first.date)}
+          <span className="flex items-baseline gap-1.5">
+            {diff === 0 ? (
+              <strong className="text-lg">Sin cambios</strong>
+            ) : (
+              <>
+                <span className="text-ink-2">{diff > 0 ? 'Subió' : 'Bajó'}</span>
+                <strong className="text-xl tabular-nums">
+                  {fmt(Math.abs(diff))} {unit}
+                </strong>
+              </>
+            )}
+            <span className="text-ink-3">desde el {shortDate(first.date)}</span>
           </span>
         )}
       </figcaption>

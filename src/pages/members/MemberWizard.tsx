@@ -137,6 +137,13 @@ export default function MemberWizard({ id, onClose, onSaved }: { id?: string; on
       setError('Debe elegir un plan.')
       return
     }
+    // El objetivo es obligatorio para quien se mide: sin él, Recallyah no puede
+    // comparar el progreso contra nada cuando llegue la medición.
+    if (form.inbody && !form.goal && (step === 3 || last)) {
+      go(3)
+      setError('Elija el objetivo del cliente: es obligatorio cuando se hace mediciones InBody.')
+      return
+    }
     if (!last) return go(step + 1)
     if (!id && branches.length > 1 && !confirmSede) return setConfirmSede(true)
     await doSave()
@@ -156,7 +163,7 @@ export default function MemberWizard({ id, onClose, onSaved }: { id?: string; on
       emergencyName: form.emergencyName || null,
       emergencyPhone: form.emergencyPhone || null,
       notes: form.notes || null,
-      goal: form.inbody ? form.goal || null : null,
+      goal: form.goal || null,
     }
     const f = { weightKg: decimal(first.weight), bodyFatPct: decimal(first.fat), muscleMassKg: decimal(first.muscle), visceralFat: decimal(first.visceral) }
     if (!id && form.inbody && Object.values(f).some((v) => v !== null)) body.firstMeasurement = f
@@ -293,6 +300,17 @@ export default function MemberWizard({ id, onClose, onSaved }: { id?: string; on
 
         {step === 3 && (
           <>
+            {/* Objetivo: SIEMPRE, aunque el cliente no se mida al inicio. Recallyah
+                compara el progreso contra el objetivo cuando llegue la medición,
+                así que hay que capturarlo igual (pedido de Oscar). */}
+            <SelectField label="Objetivo" value={form.goal ?? ''} onChange={set('goal')}>
+              <option value="">Sin indicar</option>
+              {GOALS.map((g) => (
+                <option key={g} value={g}>
+                  {g}
+                </option>
+              ))}
+            </SelectField>
             <div>
               <p className="mb-2 font-bold">¿El cliente se hace mediciones InBody?</p>
               <div className="flex gap-2" role="group" aria-label="Se hace mediciones InBody">
@@ -305,15 +323,7 @@ export default function MemberWizard({ id, onClose, onSaved }: { id?: string; on
             </div>
             {form.inbody && (
               <>
-                <div className="grid grid-cols-3 items-start gap-4 max-md:grid-cols-1">
-                  <SelectField label="Objetivo" value={form.goal ?? ''} onChange={set('goal')}>
-                    <option value="">Sin indicar</option>
-                    {GOALS.map((g) => (
-                      <option key={g} value={g}>
-                        {g}
-                      </option>
-                    ))}
-                  </SelectField>
+                <div className="grid grid-cols-2 items-start gap-4 max-md:grid-cols-1">
                   <SelectField label="Cada cuánto se mide" value={String(form.inbodyEveryWeeks ?? 4)} onChange={(e) => setForm((f0) => (f0 ? { ...f0, inbodyEveryWeeks: Number(e.target.value) } : f0))}>
                     {EVERY.map((n) => (
                       <option key={n} value={n}>

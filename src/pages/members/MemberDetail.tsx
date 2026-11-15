@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Check, Pencil } from 'lucide-react'
+import { ArrowLeft, Check, Pencil, Trash2, UserPlus } from 'lucide-react'
 import * as api from '../../lib/api'
-import type { MemberDetail as Detail } from '../../lib/api'
+import type { MemberDetail as Detail, MemberRow } from '../../lib/api'
 import { useSession } from '../../data/session'
 import { useSede } from '../../data/sede'
 import { useToast } from '../../components/toast'
-import { Confirm, ErrorBox, Loading, PageHeader, SelectField, StatusBadge, TextField, useLoad } from '../../components/ui'
+import { Confirm, ErrorBox, Loading, Modal, PageHeader, SelectField, StatusBadge, TextField, useLoad } from '../../components/ui'
+import SearchBox, { matches } from '../../components/SearchBox'
+import WaButton from '../../components/WaButton'
+import { payReminder, waUrl } from '../../lib/whatsapp'
 import PlanLimitModal, { overPlan, type PlanLimitInfo } from '../../components/PlanLimitModal'
 import { colones, DURATION_LABEL, dueAfterPlanKey, dueText, longDate, PAY_METHODS, parseColones } from '../../lib/format'
 import RoutineTab from './RoutineTab'
@@ -16,7 +19,7 @@ type Tab = 'resumen' | 'pagos' | 'rutina' | 'avance' | 'medidas'
 
 export default function MemberDetail() {
   const { id = '' } = useParams()
-  const { can } = useSession()
+  const { can, gym } = useSession()
   const [params, setParams] = useSearchParams()
   const { data: m, error, loading, reload } = useLoad(() => api.member(id), [id])
 
@@ -51,12 +54,24 @@ export default function MemberDetail() {
           </span>
         }
         action={
-          can('members:write') && (
-            <Link to={`/miembros/${m.id}/editar`} className="btn btn-primary btn-lg">
-              <Pencil size={18} aria-hidden />
-              Editar datos
-            </Link>
-          )
+          <div className="flex flex-wrap gap-3">
+            {m.phone && (
+              <WaButton
+                url={waUrl(m.phone, payReminder(gym?.name ?? '', m.fullName, m.status) ?? undefined)}
+                label={`Escribir a ${m.fullName} por WhatsApp`}
+                className="btn btn-wa btn-lg"
+                iconSize={18}
+              >
+                Escribir por WhatsApp
+              </WaButton>
+            )}
+            {can('members:write') && (
+              <Link to={`/miembros/${m.id}/editar`} className="btn btn-primary btn-lg">
+                <Pencil size={18} aria-hidden />
+                Editar datos
+              </Link>
+            )}
+          </div>
         }
       />
 
@@ -72,7 +87,7 @@ export default function MemberDetail() {
       {tab === 'pagos' && <Payments m={m} reload={reload} />}
       {tab === 'rutina' && <RoutineTab memberId={m.id} onChange={reload} />}
       {tab === 'avance' && <ProgressTab memberId={m.id} />}
-      {tab === 'medidas' && <MeasuresTab memberId={m.id} />}
+      {tab === 'medidas' && <MeasuresTab member={m} onMemberChange={reload} />}
     </>
   )
 }
@@ -138,6 +153,8 @@ function Summary({ m, reload }: { m: Detail; reload: () => void }) {
           </div>
         )}
       </section>
+
+      {(m.plan?.kind === 'pareja' || m.plan?.kind === 'familiar') && <GroupSection m={m} reload={reload} />}
 
       {can('members:write') && (
         <section className="flex flex-wrap items-center gap-3">
@@ -234,6 +251,145 @@ function Summary({ m, reload }: { m: Detail; reload: () => void }) {
       )}
       {over && <PlanLimitModal info={over} onClose={() => setOver(null)} />}
     </div>
+  )
+}
+
+// ── Integrantes del plan (pareja / familiar) ─────────────────────────────────
+
+function GroupSection({ m, reload }: { m: Detail; reload: () => void }) {
+  const { can } = useSession()
+  const toast = useToast()
+  const [adding, setAdding] = useState(false)
+  const editable = can('members:write')
+  const kind = m.plan!.kind
+  const title = kind === 'pareja' ? 'Integrantes del plan (en pareja)' : 'Integrantes del plan (familiar)'
+  // "Pareja" = el titular + 1. "Familiar" = sin tope.
+  const full = kind === 'pareja' && m.group.length >= 1
+
+  const remove = async (id: string, name: string) => {
+    try {
+      await api.unlinkGroupMember(m.id, id)
+      toast.show(`${name} salió del plan.`)
+      reload()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'No se pudo quitar.')
+    }
+  }
+
+  return (
+    <section className="panel p-7 max-md:p-5">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl">{title}</h2>
+        {editable && !full && (
+          <button className="btn btn-sm" onClick={() => setAdding(true)}>
+            <UserPlus size={16} aria-hidden />
+            Agregar integrante
+          </button>
+        )}
+      </div>
+      {m.group.length === 0 ? (
+        <p className="m-0 text-ink-2">
+          Este plan cubre a {kind === 'pareja' ? 'dos personas' : 'una familia'}. Agregue{' '}
+          {kind === 'pareja' ? 'a la otra persona' : 'a los integrantes'} para tenerlos juntos.
+        </p>
+      ) : (
+        <ul className="divide-y divide-line">
+          {m.group.map((g) => (
+            <li key={g.id} className="flex items-center justify-between gap-3 py-2.5">
+              <div className="min-w-0">
+                <Link to={`/miembros/${g.id}`} className="font-bold text-ink">
+                  {g.fullName}
+                </Link>
+                {g.planName && <span className="ml-2 text-sm text-ink-3">{g.planName}</span>}
+              </div>
+              {editable && (
+                <button className="btn btn-sm btn-ghost" onClick={() => remove(g.id, g.fullName)} aria-label={`Quitar a ${g.fullName}`}>
+                  <Trash2 size={15} aria-hidden />
+                  Quitar
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {adding && (
+        <AddMemberModal
+          member={m}
+          onClose={() => setAdding(false)}
+          onAdded={() => {
+            setAdding(false)
+            toast.show('Integrante agregado.')
+            reload()
+          }}
+        />
+      )}
+    </section>
+  )
+}
+
+function AddMemberModal({ member, onClose, onAdded }: { member: Detail; onClose: () => void; onAdded: () => void }) {
+  const toast = useToast()
+  const { data, loading } = useLoad(() => api.members('all', '', member.branchId ?? undefined), [member.branchId])
+  const [q, setQ] = useState('')
+  const [confirm, setConfirm] = useState<MemberRow | null>(null)
+  const [busy, setBusy] = useState(false)
+  const exclude = new Set([member.id, ...member.group.map((g) => g.id)])
+  const list = (data ?? []).filter((r) => !exclude.has(r.id) && matches(q, r.fullName, r.email)).slice(0, 40)
+  const groupPlan = member.plan?.name ?? 'el plan del grupo'
+
+  const link = async () => {
+    if (!confirm) return
+    setBusy(true)
+    try {
+      await api.linkGroupMember(member.id, confirm.id)
+      onAdded()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'No se pudo agregar.')
+      setBusy(false)
+      setConfirm(null)
+    }
+  }
+
+  return (
+    <Modal title="Agregar integrante" onClose={onClose} wide>
+      <div className="flex flex-col gap-4">
+        <p className="m-0 text-ink-2">
+          Elija al cliente que comparte este plan. Al agregarlo, se le cambia su plan a <strong className="text-ink">{groupPlan}</strong>.
+        </p>
+        <SearchBox value={q} onChange={setQ} placeholder="Buscar cliente por nombre o correo" />
+        {loading && !data && <Loading />}
+        {data && list.length === 0 && <p className="panel m-0 p-5 text-ink-2">Ningún cliente coincide.</p>}
+        {list.length > 0 && (
+          <ul className="divide-y divide-line rounded-xl border border-line">
+            {list.map((r) => (
+              <li key={r.id} className="flex items-center justify-between gap-3 p-3">
+                <div className="min-w-0">
+                  <div className="font-bold text-ink">{r.fullName}</div>
+                  <div className="text-sm text-ink-3">
+                    {r.email} · Plan hoy: {r.plan?.name ?? 'sin plan'}
+                  </div>
+                </div>
+                <button className="btn btn-primary btn-sm" onClick={() => setConfirm(r)}>
+                  Agregar
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {confirm && (
+        <Confirm
+          title={`¿Agregar a ${confirm.fullName}?`}
+          confirmLabel={busy ? 'Agregando…' : 'Sí, agregar y cambiar su plan'}
+          onClose={() => !busy && setConfirm(null)}
+          onConfirm={link}
+        >
+          {confirm.plan && confirm.plan.id !== member.plan?.id
+            ? `${confirm.fullName} tiene hoy el plan ${confirm.plan.name}. Al agregarlo al grupo, su plan pasa a ${groupPlan}.`
+            : `A ${confirm.fullName} se le asigna el plan ${groupPlan}.`}
+        </Confirm>
+      )}
+    </Modal>
   )
 }
 

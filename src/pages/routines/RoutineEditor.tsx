@@ -10,9 +10,11 @@ import {
   ArrowLeft,
   ArrowUp,
   Check,
-  Copy,
   Download,
   MessageSquare,
+  Image as ImageIcon,
+  Library,
+  Play,
   Plus,
   Search,
   Smartphone,
@@ -21,9 +23,11 @@ import {
   Upload,
 } from "lucide-react";
 import * as api from "../../lib/api";
+/* Desactivado: sede
 import { useSede } from "../../data/sede";
 import { SedeSelect } from "../../components/SedeBar";
-import type { Exercise, MuscleGroup } from "../../lib/api";
+*/
+import type { Exercise, MuscleGroup, RoutineLevel } from "../../lib/api";
 import { useToast } from "../../components/toast";
 import { Confirm, ErrorBox, Loading, Modal, TextField } from "../../components/ui";
 import { MUSCLES, MUSCLE_LABEL } from "../../lib/format";
@@ -32,7 +36,7 @@ import AssignDialog from "./AssignDialog";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CONSTRUCTOR DE RUTINAS — una sola columna, sin arrastrar:
-//   una rutina son una o varias CARPETAS (como las ve el cliente en la app): cada una lleva
+//   una rutina son una o varias CARPETAS (como las ve la persona en la app): cada una lleva
 //   su nombre (ej.: Brazo), sus días de la semana
 //   y es una lista de ejercicios con sus series,
 //   repeticiones y descanso escritos ahí mismo.
@@ -50,6 +54,7 @@ interface Item {
   reps: number;
   restSec: number;
   note: string;
+  youtubeUrl?: string | null;
 }
 interface Block {
   key: string;
@@ -70,6 +75,7 @@ function fromExercise(e: Exercise): Item {
     name: e.name,
     muscleGroup: e.muscleGroup,
     mediaUrl: e.mediaUrl,
+    youtubeUrl: e.youtubeUrl ?? null,
     note: "",
     ...DEFAULTS,
   };
@@ -83,62 +89,89 @@ const move = <T,>(list: T[], from: number, to: number): T[] => {
   return next;
 };
 
+// ── Asistente de 3 pasos ─────────────────────────────────────────────────────
+// 1) Enfoque y nivel (el nombre se genera solo) · 2) Días (cada día es una sección)
+// · 3) Ejercicios de cada día. La estructura es siempre rutina → día → ejercicios.
+
+const FOCUSES: Array<{ value: MuscleGroup; label: string; hint: string }> = [
+  { value: "LEGS", label: "Pierna", hint: "Cuádriceps, glúteos y femorales" },
+  { value: "CHEST", label: "Pecho", hint: "Press, aperturas y flexiones" },
+  { value: "BACK", label: "Espalda", hint: "Jalones, remos y dominadas" },
+  { value: "ARMS", label: "Brazo", hint: "Bíceps, tríceps y hombro" },
+  { value: "FULL_BODY", label: "Full body", hint: "Cuerpo completo y abdomen" },
+];
+const LEVELS: Array<{ value: RoutineLevel; label: string; hint: string }> = [
+  { value: "BEGINNER", label: "Principiante", hint: "Está empezando" },
+  { value: "INTERMEDIATE", label: "Promedio", hint: "Entrena con constancia" },
+  { value: "ADVANCED", label: "Avanzado", hint: "Mucha experiencia" },
+];
+
+const dayName = (n: number) => {
+  const d = WEEK.find((x) => x.n === n)?.long ?? "";
+  return d.charAt(0).toUpperCase() + d.slice(1);
+};
+const weekIndex = (b: Block) => WEEK.findIndex((d) => d.n === b.days[0]);
+const byWeek = (bs: Block[]) =>
+  [...bs].sort((a, b) => (a.days.length ? weekIndex(a) : 99) - (b.days.length ? weekIndex(b) : 99));
+
 export default function RoutineEditor() {
   const { id = "nueva" } = useParams();
-  const [params] = useSearchParams();
-  const memberId = params.get("miembro");
   const isNew = id === "nueva";
+  const [params] = useSearchParams();
+  // Con ?miembro=… se ajusta la copia de una sola persona; la plantilla no cambia.
+  const memberId = params.get("miembro");
   const nav = useNavigate();
   const toast = useToast();
 
-  const { sedeId, multi, branches: sedes } = useSede();
-  const [name, setName] = useState("");
-  const [branchId, setBranchId] = useState<string>(isNew ? (sedeId ?? "") : "");
-  const [confirmSede, setConfirmSede] = useState(false);
-  const [blocks, setBlocks] = useState<Block[] | null>(
-    isNew ? [{ key: newKey(), name: "", days: [], items: [] }] : null,
-  );
+  const [step, setStep] = useState<1 | 2 | 3>(isNew ? 1 : 3);
+  const [focus, setFocus] = useState<MuscleGroup | null>(null);
+  const [level, setLevel] = useState<RoutineLevel | null>(null);
+  const [legacyName, setLegacyName] = useState("");
+  const [blocks, setBlocks] = useState<Block[] | null>(isNew ? [] : null);
+  const [savedId, setSavedId] = useState<string | null>(isNew ? null : id);
   const [library, setLibrary] = useState<Exercise[] | null>(null);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [assigning, setAssigning] = useState<{
-    id: string;
-    name: string;
-  } | null>(null);
+  const [assigning, setAssigning] = useState<{ id: string; name: string } | null>(null);
   const [picking, setPicking] = useState<string | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const [leaving, setLeaving] = useState(false);
 
+  const name =
+    focus && level
+      ? `${FOCUSES.find((f) => f.value === focus)?.label} — ${LEVELS.find((l) => l.value === level)?.label}`
+      : legacyName;
+
   useEffect(() => {
     api
       .exercises()
-      .then(setLibrary)
+      .then((lib) => {
+        setLibrary(lib);
+      })
       .catch((e) => setLoadError(e.message));
     if (isNew) return;
     api
       .routine(id)
       .then((r) => {
-        setName(r.name);
-        setBranchId(r.branchId ?? "");
-        setBlocks(
-          r.blocks.map((b) => ({
-            key: newKey(),
-            name: b.name,
-            days: b.days ?? [],
-            items: b.exercises.map((e) => ({
-              ...e,
-              key: newKey(),
-              note: e.note ?? "",
-            })),
-          })),
-        );
+        setFocus(r.focus);
+        setLevel(r.level);
+        setLegacyName(r.name);
+        // Rutinas viejas con varios días en una carpeta: se separan en un bloque por día.
+        const out: Block[] = [];
+        for (const b of r.blocks) {
+          const days = b.days ?? [];
+          const items = (): Item[] => b.exercises.map((e) => ({ ...e, key: newKey(), note: e.note ?? "" }));
+          if (days.length <= 1) out.push({ key: newKey(), name: days.length ? dayName(days[0]) : b.name, days, items: items() });
+          else for (const d of days) out.push({ key: newKey(), name: dayName(d), days: [d], items: items() });
+        }
+        setBlocks(byWeek(out));
       })
       .catch((e) => setLoadError(e.message));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, isNew]);
 
-  // Aviso si se va con cambios sin guardar.
   useEffect(() => {
     if (!dirty) return;
     const h = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -146,14 +179,14 @@ export default function RoutineEditor() {
     return () => window.removeEventListener("beforeunload", h);
   }, [dirty]);
 
-  const update = (fn: (b: Block[]) => Block[]) => {
-    setBlocks((cur) => (cur ? fn(cur) : cur));
-    setDirty(true);
-  };
-
   if (loadError) return <ErrorBox text={loadError} />;
   if (!blocks || !library) return <Loading />;
 
+  const update = (fn: (b: Block[]) => Block[]) => {
+    setBlocks((cur) => (cur ? fn(cur) : cur));
+    setDirty(true);
+    setSaveError(null);
+  };
   const patchBlock = (key: string, fn: (b: Block) => Block) =>
     update((bs) => bs.map((b) => (b.key === key ? fn(b) : b)));
   const patchItem = (blockKey: string, key: string, patch: Partial<Item>) =>
@@ -162,58 +195,37 @@ export default function RoutineEditor() {
       items: b.items.map((it) => (it.key === key ? { ...it, ...patch } : it)),
     }));
   const addTo = (blockKey: string, ex: Exercise) =>
-    patchBlock(blockKey, (b) => ({
-      ...b,
-      items: [...b.items, fromExercise(ex)],
-    }));
-
+    patchBlock(blockKey, (b) => ({ ...b, items: [...b.items, fromExercise(ex)] }));
   const removeItem = (blockKey: string, key: string) => {
     const before = blocks;
-    patchBlock(blockKey, (b) => ({
-      ...b,
-      items: b.items.filter((it) => it.key !== key),
-    }));
+    patchBlock(blockKey, (b) => ({ ...b, items: b.items.filter((it) => it.key !== key) }));
     toast.show("Ejercicio quitado.", { undo: () => setBlocks(before) });
   };
 
-  const addBlock = () =>
-    update((bs) => [...bs, { key: newKey(), name: "", days: [], items: [] }]);
-
-  const duplicateBlock = (key: string) =>
-    update((bs) => {
-      const i = bs.findIndex((b) => b.key === key);
-      const src = bs[i];
-      const copy: Block = {
-        key: newKey(),
-        name: src.name,
-        days: [],
-        items: src.items.map((it) => ({ ...it, key: newKey() })),
-      };
-      const next = [...bs];
-      next.splice(i + 1, 0, copy);
-      return next;
-    });
-
-  const removeBlock = (key: string) => {
-    const before = blocks;
-    update((bs) => bs.filter((b) => b.key !== key));
-    toast.show("Carpeta eliminada.", { undo: () => setBlocks(before) });
+  const chosenDays = new Set(blocks.flatMap((b) => b.days));
+  const toggleDay = (n: number) => {
+    if (chosenDays.has(n)) {
+      const before = blocks;
+      update((bs) => bs.filter((b) => !b.days.includes(n)));
+      toast.show(`${dayName(n)} quitado.`, { undo: () => setBlocks(before) });
+    } else {
+      update((bs) => byWeek([...bs, { key: newKey(), name: dayName(n), days: [n], items: [] }]));
+    }
   };
 
-  // ── Guardar ────────────────────────────────────────────────────────────────
-
-  const save = () => {
-    if (isNew && multi && !confirmSede) return setConfirmSede(true);
-    void doSave();
-  };
+  const step1Ok = Boolean(focus && level) || (!isNew && Boolean(legacyName));
+  const step2Ok = blocks.length > 0;
 
   const doSave = async () => {
     setSaveError(null);
-    if (!name.trim() || name.trim().length < 2)
-      return setSaveError("Póngale un nombre a la rutina.");
+    if (blocks.length === 0) return setSaveError("Elija al menos un día.");
+    const empty = blocks.filter((b) => b.items.length === 0);
+    if (empty.length)
+      return setSaveError(`Agregue ejercicios en: ${empty.map((b) => b.name || "día sin nombre").join(", ")}.`);
     const body = {
-      name: name.trim(),
-      branchId: branchId || null,
+      name,
+      focus,
+      level,
       blocks: blocks.map((b) => ({
         name: b.name.trim(),
         days: b.days,
@@ -222,20 +234,17 @@ export default function RoutineEditor() {
     };
     setSaving(true);
     try {
-      if (isNew) {
-        const r = await api.createRoutine(body);
-        setDirty(false);
-        toast.show("Rutina guardada.");
-        nav(`/rutinas/${r.id}`, { replace: true });
-      } else {
-        await api.saveRoutine(id, body);
-        setDirty(false);
-        toast.show(
-          memberId
-            ? "Rutina del cliente guardada. Ya la ve en la app."
-            : "Rutina guardada.",
-        );
+      let rid = savedId;
+      if (rid) await api.saveRoutine(rid, body);
+      else {
+        rid = (await api.createRoutine(body)).id;
+        setSavedId(rid);
       }
+      setDirty(false);
+      if (memberId) {
+        toast.show("Rutina guardada. Ya la ve en la app.");
+        nav(`/clientes/${memberId}`);
+      } else setAssigning({ id: rid, name });
     } catch (e) {
       setSaveError(e instanceof Error ? e.message : "No se pudo guardar.");
     } finally {
@@ -243,282 +252,206 @@ export default function RoutineEditor() {
     }
   };
 
-  const back = memberId ? `/miembros/${memberId}?tab=rutina` : "/rutinas";
+  const back = memberId ? `/clientes/${memberId}` : "/rutinas";
   const pickBlock = blocks.find((b) => b.key === picking) ?? null;
+  const go = (s: 1 | 2 | 3) => {
+    if (s === 2 && !step1Ok) return;
+    if (s === 3 && !(step1Ok && step2Ok)) return;
+    setStep(s);
+  };
+  const stepTitles = ["Enfoque y nivel", "Días", "Ejercicios"];
 
   return (
     <div className="mx-auto max-w-4xl xl:max-w-6xl">
-      {confirmSede && (
-        <Modal title="Confirme el gimnasio" onClose={() => setConfirmSede(false)}>
-          <p className="mb-6 text-ink-2">
-            Va a crear esta rutina en{" "}
-            <strong>{branchId ? sedes.find((b) => b.id === branchId)?.name ?? "ese gimnasio" : "Todos los gimnasios"}</strong>. ¿Es correcto?
-          </p>
-          {saveError && <p className="mb-4 font-bold text-late">{saveError}</p>}
-          <div className="flex flex-wrap justify-end gap-3">
-            <button className="btn" onClick={() => setConfirmSede(false)} disabled={saving}>
-              Cancelar
+      <div className="mb-5 flex flex-col gap-2">
+        <Link
+          to={back}
+          className="btn btn-ghost -ml-3 self-start"
+          onClick={(e) => {
+            if (dirty) {
+              e.preventDefault();
+              setLeaving(true);
+            }
+          }}
+        >
+          <ArrowLeft size={16} aria-hidden />
+          {memberId ? "Volver" : "Rutinas"}
+        </Link>
+        <h1>{isNew ? "Nueva rutina" : "Editar rutina"}</h1>
+        {name && <p className="wz-name m-0">{name}</p>}
+        {memberId && (
+          <p className="m-0 text-ink-2">Está ajustando la rutina de una sola persona. La plantilla original no cambia.</p>
+        )}
+      </div>
+
+      <ol className="wz-steps" aria-label="Pasos">
+        {stepTitles.map((t, i) => (
+          <li key={t}>
+            <button
+              type="button"
+              className="wz-step"
+              aria-current={step === i + 1 ? "step" : undefined}
+              data-done={step > i + 1}
+              onClick={() => go((i + 1) as 1 | 2 | 3)}
+            >
+              <b>{step > i + 1 ? <Check size={14} strokeWidth={3} aria-hidden /> : i + 1}</b>
+              {t}
             </button>
-            <button className="btn btn-primary" onClick={doSave} disabled={saving}>
-              {saving ? "Guardando…" : "Sí, crear aquí"}
-            </button>
-          </div>
-        </Modal>
-      )}
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
-        <div className="flex min-w-[min(100%,320px)] flex-1 flex-col gap-2">
-          <Link
-            to={back}
-            className="btn btn-ghost btn-sm -ml-3 self-start"
-            onClick={(e) => {
-              if (dirty) {
-                e.preventDefault();
-                setLeaving(true);
-              }
-            }}
-          >
-            <ArrowLeft size={14} aria-hidden />
-            {memberId ? "Volver al cliente" : "Rutinas"}
-          </Link>
-          <h1 className="text-2xl font-bold">
-            {memberId
-              ? "Rutina del cliente"
-              : isNew
-                ? "Nueva rutina"
-                : "Editar rutina"}
-          </h1>
-          <p className="m-0 max-w-xl text-ink-2">
-            Una rutina tiene una o varias carpetas, por ejemplo “Brazo” o
-            “Pierna”. Cada carpeta lleva sus días de la semana y sus ejercicios,
-            y el cliente la ve así en su app<span className="max-xl:hidden"> (a la derecha)</span>.
-          </p>
-          <label className="field max-w-xl">
-            <span>Nombre de la rutina</span>
-            <input
-              className="input"
-              placeholder="Ej.: Principiante 3 días"
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                setDirty(true);
-              }}
-              autoFocus={isNew}
-            />
-          </label>
-          {!memberId && (
-            <div className="max-w-xs">
-              <SedeSelect
-                value={branchId}
-                onChange={(v) => {
-                  setBranchId(v);
+          </li>
+        ))}
+      </ol>
+
+      {step === 1 && (
+        <section className="panel wz-card" aria-label="Enfoque y nivel">
+          <h2>¿Qué quiere trabajar?</h2>
+          <div className="wz-grid" role="group" aria-label="Enfoque">
+            {FOCUSES.map((f) => (
+              <button
+                key={f.value}
+                type="button"
+                className="wz-choice"
+                aria-pressed={focus === f.value}
+                onClick={() => {
+                  setFocus(f.value);
                   setDirty(true);
                 }}
-              />
-            </div>
-          )}
-          {memberId && (
-            <p className="text-ink-2">
-              Está editando la rutina de un solo cliente. La plantilla original
-              no cambia.
-            </p>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          {!isNew && !memberId && !dirty && (
-            <button className="btn" onClick={() => setAssigning({ id, name })}>
-              Asignar a cliente
+              >
+                <b>{f.label}</b>
+                <span>{f.hint}</span>
+              </button>
+            ))}
+          </div>
+          <h2 className="mt-6">¿Para qué nivel?</h2>
+          <div className="wz-grid wz-grid-3" role="group" aria-label="Nivel">
+            {LEVELS.map((l) => (
+              <button
+                key={l.value}
+                type="button"
+                className="wz-choice"
+                aria-pressed={level === l.value}
+                onClick={() => {
+                  setLevel(l.value);
+                  setDirty(true);
+                }}
+              >
+                <b>{l.label}</b>
+                <span>{l.hint}</span>
+              </button>
+            ))}
+          </div>
+          <div className="wz-foot">
+            <span className="text-ink-2">
+              {focus && level ? `Se llamará “${name}”.` : "Elija el enfoque y el nivel para seguir."}
+            </span>
+            <button className="btn btn-primary" disabled={!step1Ok} onClick={() => go(2)}>
+              Siguiente
             </button>
-          )}
-          <button className="btn xl:hidden" onClick={() => setPreviewing(true)}>
-            <Smartphone size={15} aria-hidden />
-            Ver en la app
-          </button>
-          <button className="btn btn-primary" onClick={save} disabled={saving}>
-            {saving
-              ? "Guardando…"
-              : dirty || isNew
-                ? "Guardar rutina"
-                : "Guardado"}
-          </button>
-        </div>
-      </div>
-      {saveError && (
-        <p className="mb-4 font-bold text-late" role="alert">
-          {saveError}
-        </p>
+          </div>
+        </section>
       )}
 
-      <p className="rt-week">
-        {(() => {
-          const all = [...new Set(blocks.flatMap((b) => b.days))];
-          return all.length
-            ? `Esta rutina se hace ${all.length === 1 ? "1 día" : `${all.length} días`} a la semana: ${daysText(all).toLowerCase()}.`
-            : "Elija en cada carpeta los días de la semana en que se hace.";
-        })()}
-      </p>
-      <div className="rt-layout">
-        <section aria-label="La rutina" className="flex flex-col gap-4">
-          {blocks.map((b, i) => (
-            <article key={b.key} className="panel rt-day">
-              <header className="rt-day-top">
-                <label className="rt-folder-name">
-                  <span className="sr-only">Nombre de la carpeta {i + 1}</span>
-                  <input
-                    value={b.name}
-                    maxLength={60}
-                    placeholder={`Carpeta ${i + 1} · ponle nombre (ej.: Pecho)`}
-                    onChange={(e) =>
-                      patchBlock(b.key, (x) => ({ ...x, name: e.target.value }))
-                    }
-                  />
-                </label>
-                <span className="rt-folder-tools">
-                  <button
-                    type="button"
-                    className="rt-icon"
-                    onClick={() => update((bs) => move(bs, i, i - 1))}
-                    disabled={i === 0}
-                    aria-label="Subir carpeta"
-                    title="Subir"
-                  >
-                    <ArrowUp size={18} aria-hidden />
-                  </button>
-                  <button
-                    type="button"
-                    className="rt-icon"
-                    onClick={() => update((bs) => move(bs, i, i + 1))}
-                    disabled={i === blocks.length - 1}
-                    aria-label="Bajar carpeta"
-                    title="Bajar"
-                  >
-                    <ArrowDown size={18} aria-hidden />
-                  </button>
-                  <button
-                    type="button"
-                    className="rt-icon rt-icon-accent"
-                    onClick={() => duplicateBlock(b.key)}
-                    aria-label="Copiar carpeta"
-                    title="Copiar"
-                  >
-                    <Copy size={18} aria-hidden />
-                  </button>
-                  <button
-                    type="button"
-                    className="rt-icon rt-icon-danger"
-                    onClick={() => removeBlock(b.key)}
-                    aria-label="Eliminar carpeta"
-                    title="Eliminar"
-                  >
-                    <Trash2 size={18} aria-hidden />
-                  </button>
-                </span>
-              </header>
-
-              {!b.name.trim() && (
-                <div
-                  className="rt-suggest"
-                  role="group"
-                  aria-label="Nombres sugeridos"
-                >
-                  {[
-                    "Pecho",
-                    "Espalda",
-                    "Pierna",
-                    "Hombro",
-                    "Brazo",
-                    "Abdomen",
-                    "Cardio",
-                    "Cuerpo completo",
-                  ].map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      onClick={() =>
-                        patchBlock(b.key, (x) => ({ ...x, name: n }))
-                      }
-                    >
-                      {n}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              <div className="rt-label">Días de la semana</div>
-              <div
-                className="wk-chips"
-                role="group"
-                aria-label="Días de la semana"
+      {step === 2 && (
+        <section className="panel wz-card" aria-label="Días">
+          <h2>¿Qué días se entrena?</h2>
+          <p className="m-0 text-ink-2">Cada día que elija tendrá sus propios ejercicios.</p>
+          <div className="wk-chips wz-days" role="group" aria-label="Días de la semana">
+            {WEEK.map((d) => (
+              <button
+                key={d.n}
+                type="button"
+                className="wk-chip"
+                aria-pressed={chosenDays.has(d.n)}
+                aria-label={d.long}
+                onClick={() => toggleDay(d.n)}
               >
-                {WEEK.map((d) => (
-                  <button
-                    key={d.n}
-                    type="button"
-                    className="wk-chip"
-                    aria-pressed={b.days.includes(d.n)}
-                    aria-label={d.long}
-                    onClick={() =>
-                      patchBlock(b.key, (x) => ({
-                        ...x,
-                        days: x.days.includes(d.n)
-                          ? x.days.filter((n) => n !== d.n)
-                          : [...x.days, d.n],
-                      }))
-                    }
-                  >
-                    {d.short}
-                  </button>
-                ))}
-              </div>
-
-              <div className="rt-label">
-                Ejercicios
-                {b.items.length > 0 && (
-                  <span className="rt-label-count">{b.items.length}</span>
-                )}
-              </div>
-              {b.items.length === 0 ? (
-                <p className="rt-empty">
-                  Sin ejercicios todavía. Agregue el primero abajo.
-                </p>
-              ) : (
-                <div className="rt-table">
-                  {b.items.map((it, n) => (
-                    <ItemRow
-                      key={it.key}
-                      item={it}
-                      first={n === 0}
-                      last={n === b.items.length - 1}
-                      onChange={(p) => patchItem(b.key, it.key, p)}
-                      onMove={(d) =>
-                        patchBlock(b.key, (x) => ({
-                          ...x,
-                          items: move(x.items, n, n + d),
-                        }))
-                      }
-                      onRemove={() => removeItem(b.key, it.key)}
-                    />
-                  ))}
-                </div>
-              )}
-
-              <button className="btn rt-add" onClick={() => setPicking(b.key)}>
-                <Plus size={15} aria-hidden />
-                Agregar ejercicio
+                {d.short}
               </button>
-            </article>
-          ))}
-          <button className="btn btn-primary self-start" onClick={addBlock}>
-            <Plus size={14} aria-hidden />
-            Agregar otra carpeta
-          </button>
+            ))}
+          </div>
+          <div className="wz-foot">
+            <button className="btn" onClick={() => go(1)}>
+              Atrás
+            </button>
+            <button className="btn btn-primary" disabled={!step2Ok} onClick={() => go(3)}>
+              Siguiente
+            </button>
+          </div>
         </section>
-        <aside
-          className="rt-preview max-xl:hidden"
-          aria-label="Así se ve en la app"
-        >
-          <AppPreview name={name} blocks={blocks} />
-        </aside>
-      </div>
+      )}
+
+      {step === 3 && (
+        <>
+          <div className="rt-layout">
+            <section aria-label="Ejercicios por día" className="flex flex-col gap-4">
+              {blocks.map((b) => (
+                <article key={b.key} className="panel rt-day">
+                  <header className="rt-day-top">
+                    <h2>{b.name || "Sin día"}</h2>
+                    {b.items.length > 0 && <span className="rt-label-count">{b.items.length}</span>}
+                    {b.days.length !== 1 && (
+                      <button
+                        type="button"
+                        className="rt-icon rt-icon-danger ml-auto"
+                        onClick={() => update((bs) => bs.filter((x) => x.key !== b.key))}
+                        aria-label="Quitar este bloque"
+                        title="Quitar"
+                      >
+                        <Trash2 size={18} aria-hidden />
+                      </button>
+                    )}
+                  </header>
+                  {b.items.length === 0 ? (
+                    <p className="rt-empty">Sin ejercicios todavía. Agregue el primero abajo.</p>
+                  ) : (
+                    <div className="rt-table">
+                      {b.items.map((it, n) => (
+                        <ItemRow
+                          key={it.key}
+                          item={it}
+                          first={n === 0}
+                          last={n === b.items.length - 1}
+                          onChange={(p) => patchItem(b.key, it.key, p)}
+                          onMove={(d) =>
+                            patchBlock(b.key, (x) => ({ ...x, items: move(x.items, n, n + d) }))
+                          }
+                          onRemove={() => removeItem(b.key, it.key)}
+                        />
+                      ))}
+                    </div>
+                  )}
+                  <button className="btn rt-add" onClick={() => setPicking(b.key)}>
+                    <Plus size={15} aria-hidden />
+                    Agregar ejercicio
+                  </button>
+                </article>
+              ))}
+            </section>
+            <aside className="rt-preview max-xl:hidden" aria-label="Así se ve en la app">
+              <AppPreview name={name} blocks={blocks} />
+            </aside>
+          </div>
+
+          {saveError && (
+            <p className="mt-4 font-bold text-late" role="alert">
+              {saveError}
+            </p>
+          )}
+          <div className="wz-foot">
+            <button className="btn" onClick={() => go(2)}>
+              Atrás
+            </button>
+            <span className="flex flex-wrap gap-3">
+              <button className="btn xl:hidden" onClick={() => setPreviewing(true)}>
+                <Smartphone size={15} aria-hidden />
+                Ver en la app
+              </button>
+              <button className="btn btn-primary" onClick={doSave} disabled={saving}>
+                {saving ? "Guardando…" : memberId ? "Guardar" : "Guardar y asignar"}
+              </button>
+            </span>
+          </div>
+        </>
+      )}
 
       {previewing && (
         <Modal title="Así se ve en la app" onClose={() => setPreviewing(false)}>
@@ -537,14 +470,14 @@ export default function RoutineEditor() {
             nav(back);
           }}
         >
-          Si sale ahora, se pierden los cambios que hizo en esta rutina. ¿Quiere
-          salir igual?
+          Si sale ahora, se pierden los cambios que hizo en esta rutina. ¿Quiere salir igual?
         </Confirm>
       )}
 
       {pickBlock && (
         <ExercisePicker
           block={pickBlock}
+          focus={focus}
           library={library}
           setLibrary={setLibrary}
           onAdd={(e) => addTo(pickBlock.key, e)}
@@ -555,16 +488,65 @@ export default function RoutineEditor() {
       {assigning && (
         <AssignDialog
           routine={assigning}
-          onClose={() => setAssigning(null)}
+          onClose={() => {
+            setAssigning(null);
+            toast.show("Rutina guardada.");
+            nav(back);
+          }}
           onDone={(n) => {
             setAssigning(null);
-            toast.show(
-              `Rutina asignada a ${n} ${n === 1 ? "persona" : "personas"}.`,
-            );
+            toast.show(`Rutina asignada a ${n} ${n === 1 ? "persona" : "personas"}.`);
+            nav(back);
           }}
         />
       )}
     </div>
+  );
+}
+
+// ── Tutorial visual del ejercicio (imagen/GIF o YouTube) ─────────────────────
+
+function youtubeId(u?: string | null): string | null {
+  if (!u) return null;
+  const m = u.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/))([\w-]{11})/);
+  return m ? m[1] : null;
+}
+const imageOf = (e: { mediaUrl: string | null }) => (e.mediaUrl && !youtubeId(e.mediaUrl) ? e.mediaUrl : null);
+
+function MediaModal({
+  title,
+  mediaUrl,
+  youtubeUrl,
+  onClose,
+}: {
+  title: string;
+  mediaUrl: string | null;
+  youtubeUrl?: string | null;
+  onClose: () => void;
+}) {
+  const img = imageOf({ mediaUrl });
+  const yt = youtubeId(youtubeUrl) ?? youtubeId(mediaUrl);
+  const link = youtubeUrl || (mediaUrl && !img ? mediaUrl : null);
+  return (
+    <Modal title={title} onClose={onClose}>
+      <div className="flex flex-col gap-4">
+        {img && <img className="rt-media-img" src={img} alt={`Cómo se hace: ${title}`} />}
+        {yt && (
+          <iframe
+            className="rt-media-video"
+            src={`https://www.youtube-nocookie.com/embed/${yt}`}
+            title={`Video: ${title}`}
+            allow="encrypted-media; picture-in-picture"
+            allowFullScreen
+          />
+        )}
+        {!yt && link && (
+          <a className="btn" href={link} target="_blank" rel="noreferrer">
+            Abrir el video
+          </a>
+        )}
+      </div>
+    </Modal>
   );
 }
 
@@ -586,14 +568,27 @@ function ItemRow({
   onRemove: () => void;
 }) {
   const [noteOpen, setNoteOpen] = useState(Boolean(item.note));
+  const [showMedia, setShowMedia] = useState(false);
+  const hasMedia = Boolean(item.mediaUrl || item.youtubeUrl);
   return (
     <div className="rt-item">
       <div className="rt-item-top">
-        <span className="min-w-0">
-          <span className="block truncate text-[1.02rem] font-bold">
-            {item.name}
+        <span className="flex min-w-0 items-center gap-3">
+          {hasMedia && (
+            <button
+              type="button"
+              className="rt-thumb"
+              onClick={() => setShowMedia(true)}
+              aria-label={`Ver cómo se hace ${item.name}`}
+              title="Ver cómo se hace"
+            >
+              {imageOf(item) ? <img src={imageOf(item)!} alt="" loading="lazy" /> : <Play size={18} aria-hidden />}
+            </button>
+          )}
+          <span className="min-w-0">
+            <span className="block truncate text-[1.02rem] font-bold">{item.name}</span>
+            <span className="rt-muscle">{MUSCLE_LABEL[item.muscleGroup]}</span>
           </span>
-          <span className="rt-muscle">{MUSCLE_LABEL[item.muscleGroup]}</span>
         </span>
         <span className="rt-actions">
           <button
@@ -670,10 +665,13 @@ function ItemRow({
           className="input rt-note"
           aria-label={`Nota de ${item.name}`}
           maxLength={500}
-          placeholder="Nota para el cliente (ej.: bajar lento)"
+          placeholder="Nota (ej.: bajar lento)"
           value={item.note}
           onChange={(e) => onChange({ note: e.target.value })}
         />
+      )}
+      {showMedia && (
+        <MediaModal title={item.name} mediaUrl={item.mediaUrl} youtubeUrl={item.youtubeUrl} onClose={() => setShowMedia(false)} />
       )}
     </div>
   );
@@ -790,21 +788,39 @@ const plain = (s: string) =>
 /** Ventana compacta: busca, marca varios y sigue abierta hasta tocar "Listo". */
 function ExercisePicker({
   block,
+  focus,
   library,
   setLibrary,
   onAdd,
   onClose,
 }: {
   block: Block;
+  focus: MuscleGroup | null;
   library: Exercise[];
   setLibrary: (fn: (l: Exercise[] | null) => Exercise[] | null) => void;
   onAdd: (e: Exercise) => void;
   onClose: () => void;
 }) {
   const [q, setQ] = useState("");
-  const [muscle, setMuscle] = useState<MuscleGroup | null>(null);
+  const [muscle, setMuscle] = useState<MuscleGroup | null>(focus === "FULL_BODY" ? null : focus);
   const [mode, setMode] = useState<"list" | "new" | "import">("list");
+  const [seeding, setSeeding] = useState(false);
   const toast = useToast();
+
+  const addLibrary = async () => {
+    setSeeding(true);
+    try {
+      const r = await api.seedBaseLibrary();
+      setLibrary(() => null);
+      const l = await api.exercises();
+      setLibrary(() => l);
+      toast.show(r.created ? `Agregamos ${r.created} ejercicios con foto.` : "Ya tiene toda la biblioteca de Recallyah.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "No se pudo agregar la biblioteca.");
+    } finally {
+      setSeeding(false);
+    }
+  };
 
   const inBlock = useMemo(() => {
     const m = new Map<string, number>();
@@ -818,7 +834,7 @@ function ExercisePicker({
     const n = plain(q);
     return library.filter(
       (e) =>
-        (!muscle || e.muscleGroup === muscle) &&
+        (!muscle || n || e.muscleGroup === muscle) &&
         (!n || plain(e.name).includes(n)),
     );
   }, [library, q, muscle]);
@@ -890,14 +906,14 @@ function ExercisePicker({
           >
             Todos
           </button>
-          {MUSCLES.map((m) => (
+          {FOCUSES.map((f) => (
             <button
-              key={m}
+              key={f.value}
               type="button"
-              aria-pressed={muscle === m}
-              onClick={() => setMuscle(muscle === m ? null : m)}
+              aria-pressed={muscle === f.value}
+              onClick={() => setMuscle(muscle === f.value ? null : f.value)}
             >
-              {MUSCLE_LABEL[m]}
+              {f.label}
             </button>
           ))}
         </div>
@@ -912,6 +928,7 @@ function ExercisePicker({
                   className={`picker-item ${n > 0 ? "is-added" : ""}`}
                   onClick={() => onAdd(e)}
                 >
+                  {imageOf(e) && <img className="pk-thumb" src={imageOf(e)!} alt="" loading="lazy" />}
                   <span className="min-w-0 flex-1 text-left">
                     <span className="block truncate text-[1.02rem] font-bold">
                       {e.name}
@@ -941,8 +958,9 @@ function ExercisePicker({
           })}
           {list.length === 0 && (
             <li className="p-4 text-center text-ink-2">
-              No hay ejercicios con ese nombre. Puede crearlo con el botón de
-              abajo.
+              {library.length === 0
+                ? "Todavía no hay ejercicios. Agregue la biblioteca de Recallyah (con fotos) o cree los suyos."
+                : "No hay ejercicios con ese nombre. Puede crearlo con el botón de abajo."}
             </li>
           )}
         </ul>
@@ -963,6 +981,10 @@ function ExercisePicker({
           >
             <Upload size={18} aria-hidden />
             Importar de Excel
+          </button>
+          <button type="button" className="rt-btn rt-btn-accent" onClick={addLibrary} disabled={seeding}>
+            <Library size={18} aria-hidden />
+            {seeding ? "Agregando…" : "Biblioteca Recallyah"}
           </button>
           <button
             type="button"
@@ -987,8 +1009,22 @@ function NewExercise({
   onCreated: (e: Exercise) => void;
 }) {
   const [name, setName] = useState("");
-  const [muscle, setMuscle] = useState<MuscleGroup>(initialMuscle);
+  const [muscle, setMuscle] = useState<MuscleGroup>(FOCUSES.some((f) => f.value === initialMuscle) ? initialMuscle : "LEGS");
   const [url, setUrl] = useState("");
+  const [yt, setYt] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const pickImage = async (f: File | undefined) => {
+    if (!f) return;
+    setError(null);
+    setUploading(true);
+    try {
+      setUrl((await api.uploadExerciseImage(f)).url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo subir la imagen.");
+    } finally {
+      setUploading(false);
+    }
+  };
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   return (
@@ -1005,6 +1041,7 @@ function NewExercise({
                 name: name.trim(),
                 muscleGroup: muscle,
                 mediaUrl: url.trim() || null,
+                youtubeUrl: yt.trim() || null,
               }),
             );
           } catch (err) {
@@ -1030,24 +1067,50 @@ function NewExercise({
             role="group"
             aria-label="Grupo muscular"
           >
-            {MUSCLES.map((m) => (
+            {FOCUSES.map((f) => (
               <button
-                key={m}
+                key={f.value}
                 type="button"
-                aria-pressed={muscle === m}
-                onClick={() => setMuscle(m)}
+                aria-pressed={muscle === f.value}
+                onClick={() => setMuscle(f.value)}
               >
-                {MUSCLE_LABEL[m]}
+                {f.label}
               </button>
             ))}
           </div>
         </div>
+        <div className="field">
+          <span>Imagen o GIF (opcional)</span>
+          <div className="flex items-center gap-3">
+            {url ? <img className="pk-thumb" src={url} alt="" /> : <span className="pk-thumb grid place-items-center text-ink-3"><ImageIcon size={18} aria-hidden /></span>}
+            <label className="btn cursor-pointer">
+              <Upload size={15} aria-hidden />
+              {uploading ? "Subiendo…" : url ? "Cambiar imagen" : "Subir imagen"}
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                className="sr-only"
+                disabled={uploading}
+                onChange={(e) => {
+                  void pickImage(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+            {url && (
+              <button type="button" className="btn btn-ghost" onClick={() => setUrl("")}>
+                Quitar
+              </button>
+            )}
+          </div>
+          <small>JPG, PNG, GIF o WEBP, hasta 3 MB.</small>
+        </div>
         <TextField
-          label="Foto o video (opcional)"
+          label="Video (opcional)"
           type="url"
-          placeholder="https://…"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
+          placeholder="Link de YouTube o TikTok"
+          value={yt}
+          onChange={(e) => setYt(e.target.value)}
         />
         {error && <p className="font-bold text-late">{error}</p>}
         <div className="flex justify-end gap-3">
@@ -1247,7 +1310,7 @@ function ImportExercises({
   );
 }
 
-// ── Vista previa: cómo lo ve el cliente en la app ────────────────────────────
+// ── Vista previa: cómo lo ve la persona en la app ────────────────────────────
 
 const restLabel = (sec: number) =>
   sec < 60
@@ -1285,7 +1348,7 @@ function AppPreview({ name, blocks }: { name: string; blocks: Block[] }) {
     <div className="ap-wrap">
       <p className="ap-cap">
         <Smartphone size={14} aria-hidden />
-        Así lo ve el cliente en la app
+        Así lo ve la persona en la app
       </p>
       {perDay && blocks.length > 1 && (
         <div

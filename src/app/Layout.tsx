@@ -1,280 +1,312 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import {
-  BadgeDollarSign,
-  CalendarDays,
-  Dumbbell,
-  Home,
-  LogOut,
-  Moon,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Repeat,
-  Store,
-  Sun,
-  Users,
-} from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
-import { useSession } from '../data/session'
-import type { Permission } from '../lib/api'
-import { ROLE_LABEL } from '../lib/format'
-import { greeting } from '../components/BoardHeader'
-import WelcomeModal from '../components/WelcomeModal'
-import TutorialCoach from '../components/TutorialCoach'
-import SedeBar from '../components/SedeBar'
-import { SedeProvider } from '../data/sede'
+import { Dumbbell, LogOut, Printer, QrCode as QrIcon, User, Users, X } from 'lucide-react'
+import type { FormEvent } from 'react'
 import * as api from '../lib/api'
-
-// Responsive con UN solo corte (lg = 1024 px):
-//   · computadora: barra lateral fija con las 5 secciones, que se colapsa a
-//     solo íconos (se recuerda en este navegador);
-//   · tablet y celular: barra arriba (gym + tema + salir) y las 5 secciones
-//     en una barra fija abajo.
-// El panel hace dos cosas: mensualidades (Clientes) y rutinas; más las clases.
-interface Item {
-  to: string
-  label: string
-  icon: LucideIcon
-  perm?: Permission
-}
-const NAV: Item[] = [
-  { to: '/', label: 'Inicio', icon: Home },
-  { to: '/miembros', label: 'Clientes', icon: Users },
-  { to: '/rutinas', label: 'Rutinas', icon: Dumbbell, perm: 'routines' },
-  { to: '/clases', label: 'Clases', icon: CalendarDays },
-  { to: '/planes', label: 'Planes', icon: BadgeDollarSign },
-  { to: '/mi-gimnasio', label: 'Mis gimnasios', icon: Store, perm: 'settings' },
-]
-
-/** Secciones que se pueden mirar por sede. */
-const FILTERABLE = ['/', '/miembros', '/miembros/importar', '/planes', '/rutinas', '/clases']
+import type { Branch } from '../lib/api'
+import { qrUrl } from '../lib/qr'
+import { useSession } from '../data/session'
+import { useToast } from '../components/toast'
+import { QrCode, QrPoster } from '../components/QrCode'
+import WelcomeModal from '../components/WelcomeModal'
 
 export default function Layout() {
-  return (
-    <SedeProvider>
-      <Shell />
-    </SedeProvider>
-  )
+  return <Shell />
 }
 
 function Shell() {
-  const { gym, gyms, name, email, logout, chooseGym, can } = useSession()
-  // Primer ingreso del propietario: sin teléfono de contacto no sigue (ventana de bienvenida).
+  const { name, email, logout, gym } = useSession()
+  const { pathname, search } = useLocation()
+  const wide = pathname.startsWith('/rutinas/')
+  const fromClient = search.includes('miembro=')
+  const [theme, toggleTheme] = useTheme()
+  const [profileOpen, setProfileOpen] = useState(false)
+  const [qrOpen, setQrOpen] = useState(false)
+  const [printing, setPrinting] = useState<Branch | null>(null)
+  const isDark = theme === 'dark'
+  // Primer ingreso del dueño: hasta que deje su nombre, su teléfono y el nombre del gimnasio no sigue.
   const [profile, setProfile] = useState<api.GymSettings | null>(null)
   const [welcomed, setWelcomed] = useState(0)
   useEffect(() => {
     if (gym?.role === 'OWNER') api.settings().then(setProfile, () => undefined)
   }, [gym?.id, gym?.role])
-  // Color de marca del gimnasio: tiñe el acento del panel (botones, enlaces activos…).
+  const needsWelcome = !!profile && (!profile.ownerPhone || !profile.ownerName || /^mi gimnasio$/i.test(profile.name.trim()))
+
   useEffect(() => {
-    const root = document.documentElement
-    if (!gym?.color) {
-      root.style.removeProperty('--accent')
-      root.style.removeProperty('--accent-hover')
-      root.style.removeProperty('--accent-soft')
+    if (!printing) return
+    void api.qrPrinted(printing.id).catch(() => undefined)
+    const t = setTimeout(() => {
+      window.print()
+      setPrinting(null)
+    }, 250)
+    return () => clearTimeout(t)
+  }, [printing])
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-line bg-surface px-5 py-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <img src="/logo.png" alt="" className="h-9 w-9 shrink-0 rounded-[10px] shadow-[var(--shadow)]" />
+          <span className="brand-word max-sm:hidden">Recallyah <span>Board</span></span>
+          <nav className="top-tabs" aria-label="Secciones">
+            <NavLink to="/clientes" className={({ isActive }) => `top-tab${isActive || fromClient ? ' active' : ''}`}><Users size={17} aria-hidden />Clientes</NavLink>
+            <NavLink to="/rutinas" className={({ isActive }) => `top-tab${isActive && !fromClient ? ' active' : ''}`}><Dumbbell size={17} aria-hidden />Rutinas</NavLink>
+          </nav>
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <div className="relative">
+            <button
+              className="btn btn-sm btn-icon btn-ghost"
+              onClick={() => {
+                setQrOpen((o) => !o)
+                setProfileOpen(false)
+              }}
+              aria-label="Código QR del gimnasio"
+              title="Código QR del gimnasio"
+            >
+              <QrIcon size={18} aria-hidden />
+            </button>
+            {qrOpen && <QrPopover onClose={() => setQrOpen(false)} onPrint={(b) => { setQrOpen(false); setPrinting(b) }} />}
+          </div>
+          <div className="relative">
+            <button
+              className="btn btn-sm btn-icon btn-ghost"
+              onClick={() => {
+                setProfileOpen((o) => !o)
+                setQrOpen(false)
+              }}
+              aria-label="Perfil"
+              title="Perfil"
+            >
+              <User size={17} aria-hidden />
+            </button>
+            {profileOpen && <ProfilePopover name={name} email={email} onClose={() => setProfileOpen(false)} />}
+          </div>
+          <label className="theme-switch">
+            <input type="checkbox" className="theme-switch__checkbox" checked={isDark} onChange={toggleTheme} />
+            <div className="theme-switch__container">
+              <div className="theme-switch__circle-container">
+                <div className="theme-switch__sun-moon-container">
+                  <div className="theme-switch__moon">
+                    <div className="theme-switch__spot" />
+                    <div className="theme-switch__spot" />
+                    <div className="theme-switch__spot" />
+                  </div>
+                </div>
+              </div>
+              <div className="theme-switch__clouds" />
+              <div className="theme-switch__stars-container">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 55" fill="none">
+                  <path fillRule="evenodd" clipRule="evenodd" d="M135.831 3.00688C135.055 3.85027 134.111 4.29946 133 4.35447C134.111 4.40947 135.055 4.85867 135.831 5.71123C136.607 6.56379 136.996 7.56959 136.996 8.72562C136.996 7.56959 137.385 6.56379 138.161 5.71123C138.937 4.85867 139.881 4.40947 140.992 4.35447C139.881 4.29946 138.937 3.85027 138.161 3.00688C137.385 2.16348 136.996 1.15768 136.996 0.00165368C136.996 1.15768 136.607 2.16348 135.831 3.00688ZM## 117.055 10.6498C115.726 11.2753 114.514 12.2086 113.42 13.4498C114.514 14.691 115.726 15.6243 117.055 16.2498C118.384 16.8753 119.701 17.1581 121.007 17.0981C119.701 17.0381 118.384 17.3209 117.055 17.9464C115.726 18.572 114.514 19.5053 113.42 20.7464C114.514 21.9876 115.726 22.921 117.055 23.5765C118.384 24.1721 119.701 24.4549 121.007 24.3949C119.701 24.335 118.384 24.0222 117.055 23.3967C115.726 22.7712 114.514 21.8378 113.42 20.5765C112.326 21.8378 111.114 22.7712 109.785 23.3967C108.456 24.0222 107.139 24.335 105.833 24.3949C107.139 24.4549 108.456 24.1721 109.785 23.5765C111.114 22.921 112.326 21.9876 113.42 20.7464C112.326 19.5053 111.114 18.572 109.785 17.9464C108.456 17.3209 107.139 17.0381 105.833 17.0981C107.139 17.1581 108.456 16.8753 109.785 16.2498C111.114 15.6243 112.326 14.691 113.42 13.4498C112.326 12.2086 111.114 11.2753 109.785 10.6498C108.456 10.0243 107.139 9.74153 105.833 9.80153C107.139 9.86153 108.456 10.1443 109.785 10.7698C111.114 11.3953 112.326 12.3286 113.42 13.5765C114.514 12.3286 115.726 11.3953 117.055 10.7698C118.384 10.1443 119.701 9.86153 121.007 9.80153C119.701 9.74153 118.384 10.0243 117.055 10.6498ZM132 44.3545C131.379 43.8394 130.598 43.5765 129.66 43.5765C130.598 43.5765 131.379 43.3137 132 42.7985C132.621 42.2834 132.992 41.5834 133.105 40.6985C132.992 41.5834 132.621 42.2834 132 42.7985C131.379 43.3137 130.598 43.5765 129.66 43.5765C130.598 43.5765 131.379 43.8394 132 44.3545C132.621 44.8697 132.992 45.5697 133.105 46.4545C132.992 45.5697 132.621 44.8697 132 44.3545Z" fill="currentColor" />
+                </svg>
+              </div>
+            </div>
+          </label>
+          <button className="btn btn-sm btn-exit" onClick={logout}>
+            <LogOut size={15} aria-hidden />
+            Salir
+          </button>
+        </div>
+      </header>
+
+      <main className="min-w-0 flex-1 px-6 py-7 max-lg:px-4 max-lg:py-5">
+        <div className={`mx-auto ${wide ? 'max-w-[1560px]' : 'max-w-content'}`}>
+          <div key={pathname} className="page-in">
+            <Outlet key={welcomed} />
+          </div>
+        </div>
+      </main>
+      {profile && needsWelcome && (
+        <WelcomeModal
+          gym={profile}
+          onDone={(g) => {
+            setProfile(g)
+            setWelcomed((n) => n + 1)
+          }}
+        />
+      )}
+      {printing?.qrToken && (
+        <QrPoster gymName={profile?.name ?? gym?.name ?? 'Mi gimnasio'} branchName={printing.isMain ? null : printing.name} value={qrUrl(printing.qrToken)} />
+      )}
+    </div>
+  )
+}
+
+// ── Códigos QR del gimnasio (uno por sede) ───────────────────────────────────
+
+function QrPopover({ onClose, onPrint }: { onClose: () => void; onPrint: (b: Branch) => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [list, setList] = useState<Branch[] | null>(null)
+  const [error, setError] = useState(false)
+
+  useEffect(() => {
+    api.branches().then((b) => setList(b.filter((x) => x.active && x.qrToken))).catch(() => setError(true))
+  }, [])
+
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) onClose()
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    document.addEventListener('mousedown', onClick)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onClick)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [onClose])
+
+  return (
+    <div ref={ref} className="absolute right-0 top-full z-50 mt-2 w-80 rounded-2xl border border-line bg-surface p-5 shadow-[var(--shadow-pop)]">
+      <div className="mb-1 flex items-center justify-between">
+        <h3 className="text-base font-bold text-ink">Código QR</h3>
+        <button className="btn btn-sm btn-icon btn-ghost" onClick={onClose} aria-label="Cerrar">
+          <X size={16} aria-hidden />
+        </button>
+      </div>
+      <p className="mb-4 text-xs text-ink-3">Péguelo en recepción. Quien lo escanee con la app Recallyah queda en su lista de clientes.</p>
+      {error && <p className="text-sm text-late">No se pudo cargar el código.</p>}
+      {!list && !error && <p className="text-sm text-ink-3">Cargando…</p>}
+      {list?.length === 0 && <p className="text-sm text-ink-2">Este gimnasio aún no tiene código QR.</p>}
+      <div className="flex flex-col gap-4">
+        {list?.map((b) => (
+          <div key={b.id} className="flex items-center gap-4">
+            <QrCode value={qrUrl(b.qrToken!)} size={92} label={`Código QR de ${b.name}`} />
+            <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+              <b className="truncate text-sm text-ink">{b.name}</b>
+              <button className="btn btn-sm btn-primary" onClick={() => onPrint(b)}>
+                <Printer size={14} aria-hidden />
+                Imprimir
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// ── Perfil flotante ──────────────────────────────────────────────────────────
+
+function ProfilePopover({ name, email, onClose }: { name: string | null; email: string | null; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) onClose()
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    document.addEventListener('mousedown', onClick)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onClick)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [onClose])
+
+  return (
+    <div
+      ref={ref}
+      className="absolute right-0 top-full z-50 mt-2 w-80 rounded-2xl border border-line bg-surface p-5 shadow-[var(--shadow-pop)]"
+    >
+      <div className="mb-4 flex items-center justify-between">
+        <h3 className="text-base font-bold text-ink">Perfil</h3>
+        <button className="btn btn-sm btn-icon btn-ghost" onClick={onClose} aria-label="Cerrar">
+          <X size={16} aria-hidden />
+        </button>
+      </div>
+
+      <div className="mb-5 flex items-center gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-sm font-bold text-[var(--accent)]">
+          {(name || email || '?').trim().charAt(0).toUpperCase()}
+        </span>
+        <div className="min-w-0">
+          {name && <p className="truncate text-sm font-semibold text-ink">{name}</p>}
+          <p className="truncate text-xs text-ink-3">{email}</p>
+        </div>
+      </div>
+
+      <PasswordForm onDone={onClose} />
+    </div>
+  )
+}
+
+function PasswordForm({ onDone }: { onDone: () => void }) {
+  const { completePasswordChange } = useSession()
+  const toast = useToast()
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (newPassword !== confirm) {
+      toast.error('Las contraseñas no coinciden.')
       return
     }
-    root.style.setProperty('--accent', gym.color)
-    root.style.setProperty('--accent-hover', `color-mix(in srgb, ${gym.color} 82%, black)`)
-    root.style.setProperty('--accent-soft', `color-mix(in srgb, ${gym.color} 12%, var(--surface))`)
-  }, [gym?.color])
-
-  const { pathname } = useLocation()
-  // El constructor de rutinas necesita las 3 columnas: usa todo el ancho.
-  const wide = pathname.startsWith('/rutinas/')
-  const items = NAV.filter((n) => !n.perm || can(n.perm))
-
-  const [collapsed, setCollapsed] = useState(() => read(COLLAPSED_KEY) === '1')
-  const toggle = () => {
-    setCollapsed((c) => {
-      write(COLLAPSED_KEY, c ? '0' : '1')
-      return !c
-    })
+    setBusy(true)
+    try {
+      await completePasswordChange(currentPassword, newPassword)
+      toast.show('Contraseña actualizada.')
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirm('')
+      onDone()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'No se pudo cambiar la contraseña.')
+    } finally {
+      setBusy(false)
+    }
   }
-  const [theme, toggleTheme] = useTheme()
-
-  // Marca: "Recallyah Board" en grande y, debajo, el gimnasio y el rol.
-  const brand = (
-    <div className="flex min-w-0 items-center gap-3">
-      <img src="/logo.png" alt="" className="h-10 w-10 shrink-0 rounded-[12px] shadow-[var(--shadow)]" />
-      <div className="min-w-0">
-        <div className="brand-word">
-          Recallyah <span>Board</span>
-        </div>
-        <div className="truncate text-[0.78rem] text-ink-2">
-          {gym?.name}
-          {gym && <span className="text-ink-3"> · {gym.role === 'OWNER' && name ? `${greeting()}, ${name.split(' ')[0]}` : ROLE_LABEL[gym.role]}</span>}
-        </div>
-      </div>
-    </div>
-  )
-  const ThemeIcon = theme === 'dark' ? Sun : Moon
-  const themeLabel = theme === 'dark' ? 'Modo claro' : 'Modo oscuro'
 
   return (
-    <div className="flex min-h-screen">
-      {/* Computadora */}
-      <aside
-        className={`sticky top-0 flex h-screen shrink-0 flex-col border-r border-line bg-surface py-4 transition-[width] duration-200 max-lg:hidden ${
-          collapsed ? 'w-[var(--sidebar-w-collapsed)] px-2.5' : 'w-[var(--sidebar-w)] px-3'
-        }`}
-        aria-label="Secciones"
-      >
-        <div className={`side-head ${collapsed ? 'is-collapsed' : ''}`}>
-          <img src="/logo.png" alt={gym?.name ?? ''} className="side-logo" />
-          {!collapsed && (
-            <div className="min-w-0">
-              <div className="brand-word">
-                Recallyah <span>Board</span>
-              </div>
-              <div className="side-gym">{gym?.name}</div>
-            </div>
-          )}
-        </div>
-
-        <nav className={`flex min-h-0 flex-1 flex-col ${collapsed ? 'items-center gap-1.5' : 'gap-1 overflow-y-auto'}`}>
-          {items.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={to === '/'}
-              data-tip={collapsed ? label : undefined}
-              aria-label={collapsed ? label : undefined}
-              className={({ isActive }) => `nav-link ${collapsed ? 'nav-link-icon' : ''} ${isActive ? 'active' : ''}`}
-            >
-              <Icon size={collapsed ? 19 : 17} strokeWidth={1.9} aria-hidden />
-              {!collapsed && label}
-            </NavLink>
-          ))}
-        </nav>
-
-        <div className={`flex flex-col gap-1 border-t border-line pt-3 text-sm text-ink-2 ${collapsed ? 'items-center' : ''}`}>
-          <NavLink
-            to="/perfil"
-            className={({ isActive }) => `side-user ${collapsed ? 'is-collapsed' : ''} ${isActive ? 'active' : ''}`}
-            data-tip={collapsed ? 'Perfil' : undefined}
-            aria-label={collapsed ? 'Perfil' : undefined}
-          >
-            <span className="side-avatar" aria-hidden>
-              {(name || email || '?').trim().charAt(0).toUpperCase()}
-            </span>
-            {!collapsed && (
-              <span className="min-w-0">
-                <strong className="block truncate">{name || email}</strong>
-                {name && <small className="block truncate">{email}</small>}
-              </span>
-            )}
-          </NavLink>
-          <SideButton collapsed={collapsed} label={collapsed ? 'Desplegar menú' : 'Colapsar menú'} icon={collapsed ? PanelLeftOpen : PanelLeftClose} onClick={toggle} />
-          <ThemeSwitch collapsed={collapsed} dark={theme === 'dark'} onToggle={toggleTheme} />
-          {gyms && gyms.length > 1 && <SideButton collapsed={collapsed} label="Cambiar gimnasio" icon={Repeat} onClick={() => chooseGym(null)} />}
-          <SideButton collapsed={collapsed} label="Salir" icon={LogOut} onClick={logout} tone="danger" />
-        </div>
-      </aside>
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Tablet y celular: barra de arriba */}
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-line bg-surface/85 px-4 py-2.5 backdrop-blur-xl lg:hidden">
-          {brand}
-          <div className="flex shrink-0 gap-1.5">
-            <NavLink to="/perfil" className="btn btn-sm btn-icon btn-ghost" aria-label="Perfil" title="Perfil">
-              <span className="side-avatar" aria-hidden>
-                {(name || email || '?').trim().charAt(0).toUpperCase()}
-              </span>
-            </NavLink>
-            <button className="btn btn-sm btn-icon btn-ghost" onClick={toggleTheme} aria-label={themeLabel} title={themeLabel}>
-              <ThemeIcon size={17} aria-hidden />
-            </button>
-            {gyms && gyms.length > 1 && (
-              <button className="btn btn-sm" onClick={() => chooseGym(null)}>
-                Cambiar
-              </button>
-            )}
-            <button className="btn btn-sm btn-exit" onClick={logout}>
-              <LogOut size={15} aria-hidden />
-              Salir
-            </button>
-          </div>
-        </header>
-
-        <main className="min-w-0 flex-1 px-10 py-9 max-xl:px-7 max-lg:px-4 max-lg:pb-28 max-lg:pt-5">
-          <div className={`mx-auto ${wide ? 'max-w-[1560px]' : 'max-w-content'}`}>
-            {FILTERABLE.includes(pathname) && <SedeBar />}
-            <div key={pathname} className="page-in">
-              <Outlet key={welcomed} />
-            </div>
-          </div>
-        </main>
-        {(!profile || profile.ownerPhone) && <TutorialCoach key={welcomed} />}
-        {profile && !profile.ownerPhone && (
-          <WelcomeModal
-            gym={profile}
-            onDone={(g) => {
-              setProfile(g)
-              setWelcomed((n) => n + 1)
-            }}
-          />
-        )}
-      </div>
-
-      {/* Tablet y celular: secciones abajo, al alcance del pulgar */}
-      <nav
-        className="fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-surface/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
-        style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
-        aria-label="Secciones"
-      >
-        {items.map(({ to, label, icon: Icon }) => (
-          <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => tabCls(isActive)}>
-            <Icon size={21} strokeWidth={1.9} aria-hidden />
-            <span className="max-w-full truncate px-1">{label}</span>
-          </NavLink>
-        ))}
-      </nav>
-    </div>
-  )
-}
-
-function tabCls(active: boolean) {
-  return `flex min-h-[58px] cursor-pointer flex-col items-center justify-center gap-0.5 text-[0.7rem] font-medium no-underline transition-colors ${
-    active ? 'text-accent' : 'text-ink-3'
-  }`
-}
-
-function ThemeSwitch({ collapsed, dark, onToggle }: { collapsed: boolean; dark: boolean; onToggle: () => void }) {
-  if (collapsed)
-    return (
-      <button className="nav-link nav-link-icon w-full cursor-pointer border-0 bg-transparent font-[inherit]" onClick={onToggle} data-tip={dark ? 'Modo claro' : 'Modo oscuro'} aria-label={dark ? 'Modo claro' : 'Modo oscuro'}>
-        {dark ? <Sun size={19} strokeWidth={1.9} aria-hidden /> : <Moon size={19} strokeWidth={1.9} aria-hidden />}
+    <form onSubmit={submit} className="flex flex-col gap-3">
+      <h4 className="text-xs font-semibold uppercase tracking-wide text-ink-3">Cambiar contraseña</h4>
+      <input
+        className="input"
+        type="password"
+        placeholder="Contraseña actual"
+        autoComplete="current-password"
+        value={currentPassword}
+        onChange={(e) => setCurrentPassword(e.target.value)}
+        required
+      />
+      <input
+        className="input"
+        type="password"
+        placeholder="Nueva contraseña"
+        autoComplete="new-password"
+        minLength={8}
+        value={newPassword}
+        onChange={(e) => setNewPassword(e.target.value)}
+        required
+      />
+      <input
+        className="input"
+        type="password"
+        placeholder="Repetir nueva"
+        autoComplete="new-password"
+        value={confirm}
+        onChange={(e) => setConfirm(e.target.value)}
+        required
+      />
+      <button className="btn btn-primary btn-sm self-end" disabled={busy}>
+        {busy ? 'Guardando…' : 'Guardar'}
       </button>
-    )
-  return (
-    <button role="switch" aria-checked={dark} className="nav-link w-full cursor-pointer justify-between border-0 bg-transparent font-[inherit]" onClick={onToggle} aria-label="Modo oscuro">
-      <span className="flex items-center gap-[0.8rem]">
-        <Moon size={19} strokeWidth={1.9} aria-hidden />
-        Modo oscuro
-      </span>
-      <span className="switch" aria-hidden />
-    </button>
+    </form>
   )
 }
 
-function SideButton({ collapsed, label, icon: Icon, onClick, tone }: { collapsed: boolean; label: string; icon: LucideIcon; onClick: () => void; tone?: 'danger' }) {
-  return (
-    <button
-      className={`nav-link w-full cursor-pointer border-0 bg-transparent font-[inherit] ${collapsed ? 'nav-link-icon' : ''} ${tone === 'danger' ? 'nav-link-exit' : ''}`}
-      onClick={onClick}
-      data-tip={collapsed ? label : undefined}
-      aria-label={label}
-    >
-      <Icon size={collapsed ? 19 : 17} strokeWidth={1.9} aria-hidden />
-      {!collapsed && label}
-    </button>
-  )
-}
+/* ── Sidebar desactivado ──────────────────────────────────────────────────────
+// El sidebar, perfil page, nav items, tabs de mobile, etc. se desactivaron
+// para simplificar el panel. Si se necesita reactivar, revisar git history.
+────────────────────────────────────────────────────────────────────────────── */
 
-// ── Preferencias del navegador (menú colapsado y modo oscuro) ──────────────────
-
-const COLLAPSED_KEY = 'gym-panel:sidebar-collapsed'
 const THEME_KEY = 'gym-panel:theme'
 
 function read(key: string): string | null {
@@ -288,17 +320,14 @@ function read(key: string): string | null {
 function write(key: string, value: string) {
   try {
     localStorage.setItem(key, value)
-  } catch {
-    /* sin almacenamiento: la preferencia solo dura esta visita */
-  }
+  } catch {}
 }
 
-/** Modo claro por defecto; el cambio se recuerda y se aplica al <html>. */
 function useTheme(): ['light' | 'dark', () => void] {
   const [theme, setTheme] = useState<'light' | 'dark'>(() => (read(THEME_KEY) === 'dark' ? 'dark' : 'light'))
   useEffect(() => {
     document.documentElement.dataset.theme = theme
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#18191c' : '#faf0dd')
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0f1117' : '#f7f8fa')
   }, [theme])
   const toggle = () =>
     setTheme((t) => {
