@@ -1424,13 +1424,17 @@ aside .brand-word {
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 .datefield-pop {
-  /* En línea: se despliega dentro del formulario, así el modal nunca lo recorta */
-  margin-top: 0.6rem;
+  /* Flota sobre el formulario (no lo empuja); queda dentro del diálogo, que hace scroll */
+  position: absolute;
+  z-index: 30;
+  top: 100%;
+  left: 0;
+  margin-top: 0.3rem;
   width: 100%;
-  max-width: 420px;
-  padding: 1.15rem;
+  max-width: 296px;
+  padding: 0.7rem;
   border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
+  border-radius: 16px;
   background: var(--surface);
   box-shadow: var(--shadow-pop);
   animation: dd-in 0.12s ease-out;
@@ -1442,23 +1446,23 @@ aside .brand-word {
   display: flex;
   align-items: center;
   gap: 0.15rem;
-  margin-bottom: 1rem;
-  padding: 0.25rem;
+  margin-bottom: 0.55rem;
+  padding: 0.15rem;
   border-radius: 999px;
   background: var(--sunk);
 }
 .datefield-title {
   flex: 1;
   min-width: 0;
-  height: 38px;
+  height: 30px;
   padding: 0 0.5rem;
   border: 0;
   border-radius: 999px;
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: 1.02rem;
-  font-weight: 750;
+  font-size: 0.9rem;
+  font-weight: 700;
   text-align: center;
   cursor: pointer;
   transition: background 0.15s;
@@ -1477,8 +1481,8 @@ aside .brand-word {
   display: grid;
   flex: none;
   place-items: center;
-  width: 38px;
-  height: 38px;
+  width: 30px;
+  height: 30px;
   border: 0;
   border-radius: 50%;
   background: transparent;
@@ -1496,17 +1500,17 @@ aside .brand-word {
 .datefield-grid-years {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
+  gap: 0.35rem;
 }
 .datefield-cell {
-  height: 42px;
+  height: 34px;
   border: 1.5px solid var(--line-strong);
   border-radius: 999px;
   background: var(--surface);
   color: var(--ink);
   font: inherit;
-  font-size: 0.92rem;
-  font-weight: 650;
+  font-size: 0.85rem;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   text-transform: capitalize;
   cursor: pointer;
@@ -1523,26 +1527,26 @@ aside .brand-word {
 .datefield-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 2px;
+  gap: 1px;
 }
 .datefield-dow {
-  padding-bottom: 6px;
+  padding-bottom: 3px;
   text-align: center;
   color: var(--ink-3);
-  font-size: 0.75rem;
+  font-size: 0.68rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
 .datefield-day {
-  aspect-ratio: 1;
+  height: 34px;
   width: 100%;
   border: 0;
   border-radius: 50%;
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: 1rem;
+  font-size: 0.88rem;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
   transition: background 0.1s;
@@ -1586,12 +1590,24 @@ aside .brand-word {
 .datefield-foot {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.2rem 1rem;
-  justify-content: space-between;
-  margin-top: 0.9rem;
-  padding-top: 0.7rem;
+  gap: 0.35rem;
+  margin-top: 0.55rem;
+  padding-top: 0.55rem;
   border-top: 1px solid var(--line);
-  font-size: 0.95rem;
+}
+.datefield-foot .btn-link {
+  min-height: 26px;
+  padding: 0 0.65rem;
+  border-radius: 999px;
+  background: var(--sunk);
+  color: var(--ink-2);
+  font-size: 0.78rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+.datefield-foot .btn-link:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 /* Pantallas sin sesion: campos dentro del contenedor .login-form. */
@@ -5426,9 +5442,5 @@ li:first-child > .pend-row {
   }
   .datefield-pop {
     max-width: none;
-    padding: 0.8rem;
-  }
-  .datefield-foot {
-    justify-content: flex-start;
   }
 }
