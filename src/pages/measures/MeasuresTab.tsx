@@ -392,15 +392,17 @@ function NewMeasurement({ member, marked, onClose, onSaved }: { member: MemberDe
           </div>
         )}
         <div className="grid grid-cols-3 gap-5 max-md:grid-cols-2 max-sm:grid-cols-1">
-          <DateField
-            label="Fecha"
-            required
-            marked={marked}
-            value={f.date}
-            max={todayKey()}
-            hint={f.date ? `Próxima medición: ${longDate(addDaysKey(f.date, (member.inbodyEveryWeeks ?? 4) * 7), true)} (${weeksText(member.inbodyEveryWeeks ?? 4)}).` : undefined}
-            onChange={set('date')}
-          />
+          <div className="col-span-3 max-md:col-span-2 max-sm:col-span-1">
+            <DateField
+              label="Fecha"
+              required
+              marked={marked}
+              value={f.date}
+              max={todayKey()}
+              hint={f.date ? `Próxima medición: ${longDate(addDaysKey(f.date, (member.inbodyEveryWeeks ?? 4) * 7), true)} (${weeksText(member.inbodyEveryWeeks ?? 4)}).` : undefined}
+              onChange={set('date')}
+            />
+          </div>
           <TextField label="Peso (kg)" value={f.weightKg} onChange={set('weightKg')} placeholder="72,5" autoFocus {...numProps} />
           <TextField label="Grasa corporal (%)" value={f.bodyFatPct} onChange={set('bodyFatPct')} placeholder="25,3" {...numProps} />
           <TextField label="Masa muscular (kg)" value={f.muscleMassKg} onChange={set('muscleMassKg')} {...numProps} />

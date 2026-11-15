@@ -107,7 +107,7 @@ export default function DateField({ label, value, onChange, min, max, required, 
       </span>
       <button type="button" className="input datefield-btn" aria-labelledby={id} aria-expanded={open} onClick={toggle}>
         <span className={value ? '' : 'text-ink-3'}>{value ? longDate(value, true) : 'Elegir fecha'}</span>
-        <CalendarDays size={22} className="datefield-icon" aria-hidden />
+        <CalendarDays size={20} className="datefield-icon" aria-hidden />
       </button>
       {hint && <small>{hint}</small>}
 

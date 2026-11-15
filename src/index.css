@@ -1406,17 +1406,22 @@ aside .brand-word {
   cursor: pointer;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
+.datefield-btn > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .datefield-icon {
   flex: none;
+  width: 20px;
+  height: 20px;
+  margin-right: -0.1rem;
   color: var(--accent);
-  transition: transform 0.15s;
 }
 .datefield-btn[aria-expanded='true'] {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
-}
-.datefield-btn[aria-expanded='true'] .datefield-icon {
-  transform: rotate(180deg);
 }
 .datefield-pop {
   /* En línea: se despliega dentro del formulario, así el modal nunca lo recorta */
