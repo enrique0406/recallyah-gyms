@@ -54,8 +54,9 @@ function Shell() {
           </nav>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          <div className="relative">
+          <div className="relative top-action">
             <button
+              data-popover-toggle
               className="btn btn-sm btn-icon btn-ghost"
               onClick={() => {
                 setQrOpen((o) => !o)
@@ -68,8 +69,9 @@ function Shell() {
             </button>
             {qrOpen && <QrPopover onClose={() => setQrOpen(false)} onPrint={(b) => { setQrOpen(false); setPrinting(b) }} />}
           </div>
-          <div className="relative">
+          <div className="relative top-action">
             <button
+              data-popover-toggle
               className="btn btn-sm btn-icon btn-ghost"
               onClick={() => {
                 setProfileOpen((o) => !o)
@@ -104,12 +106,50 @@ function Shell() {
           </label>
           <button className="btn btn-sm btn-exit" onClick={logout}>
             <LogOut size={15} aria-hidden />
-            Salir
+            <span className="exit-label">Salir</span>
           </button>
         </div>
       </header>
 
-      <main className="min-w-0 flex-1 px-6 py-7 max-lg:px-4 max-lg:py-5">
+      {/* Celular: barra fija abajo con las secciones y los atajos (QR, perfil) */}
+      <nav className="tabbar" aria-label="Secciones">
+        <NavLink to="/clientes" className={({ isActive }) => `tabbar-item${(isActive || fromClient) && !qrOpen && !profileOpen ? ' active' : ''}`}>
+          <Users size={21} aria-hidden />
+          <span>Clientes</span>
+        </NavLink>
+        <NavLink to="/rutinas" className={({ isActive }) => `tabbar-item${isActive && !fromClient && !qrOpen && !profileOpen ? ' active' : ''}`}>
+          <Dumbbell size={21} aria-hidden />
+          <span>Rutinas</span>
+        </NavLink>
+        <button
+          type="button"
+          data-popover-toggle
+          className={`tabbar-item${qrOpen ? ' active' : ''}`}
+          onClick={() => {
+            setQrOpen((o) => !o)
+            setProfileOpen(false)
+          }}
+        >
+          <QrIcon size={21} aria-hidden />
+          <span>QR</span>
+        </button>
+        <button
+          type="button"
+          data-popover-toggle
+          className={`tabbar-item${profileOpen ? ' active' : ''}`}
+          onClick={() => {
+            setProfileOpen((o) => !o)
+            setQrOpen(false)
+          }}
+        >
+          <User size={21} aria-hidden />
+          <span>Perfil</span>
+        </button>
+      </nav>
+      {qrOpen && <div className="sheet-wrap"><QrPopover sheet onClose={() => setQrOpen(false)} onPrint={(b) => { setQrOpen(false); setPrinting(b) }} /></div>}
+      {profileOpen && <div className="sheet-wrap"><ProfilePopover sheet name={name} email={email} onClose={() => setProfileOpen(false)} /></div>}
+
+      <main className="min-w-0 flex-1 px-6 py-7 max-lg:px-4 max-lg:py-5 max-md:pb-28">
         <div className={`mx-auto ${wide ? 'max-w-[1560px]' : 'max-w-content'}`}>
           <div key={pathname} className="page-in">
             <Outlet key={welcomed} />
@@ -134,7 +174,7 @@ function Shell() {
 
 // ── Códigos QR del gimnasio (uno por sede) ───────────────────────────────────
 
-function QrPopover({ onClose, onPrint }: { onClose: () => void; onPrint: (b: Branch) => void }) {
+function QrPopover({ onClose, onPrint, sheet }: { onClose: () => void; onPrint: (b: Branch) => void; sheet?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   const [list, setList] = useState<Branch[] | null>(null)
   const [error, setError] = useState(false)
@@ -145,6 +185,7 @@ function QrPopover({ onClose, onPrint }: { onClose: () => void; onPrint: (b: Bra
 
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
+      if ((e.target as Element).closest?.('[data-popover-toggle]')) return
       if (ref.current && !ref.current.contains(e.target as Node)) onClose()
     }
     const onKey = (e: KeyboardEvent) => {
@@ -159,7 +200,7 @@ function QrPopover({ onClose, onPrint }: { onClose: () => void; onPrint: (b: Bra
   }, [onClose])
 
   return (
-    <div ref={ref} className="absolute right-0 top-full z-50 mt-2 w-80 rounded-2xl border border-line bg-surface p-5 shadow-[var(--shadow-pop)]">
+    <div ref={ref} className={`${sheet ? 'sheet-pop' : 'pop-desktop'} absolute right-0 top-full z-50 mt-2 w-80 rounded-2xl border border-line bg-surface p-5 shadow-[var(--shadow-pop)]`}>
       <div className="mb-1 flex items-center justify-between">
         <h3 className="text-base font-bold text-ink">Código QR</h3>
         <button className="btn btn-sm btn-icon btn-ghost" onClick={onClose} aria-label="Cerrar">
@@ -190,11 +231,12 @@ function QrPopover({ onClose, onPrint }: { onClose: () => void; onPrint: (b: Bra
 
 // ── Perfil flotante ──────────────────────────────────────────────────────────
 
-function ProfilePopover({ name, email, onClose }: { name: string | null; email: string | null; onClose: () => void }) {
+function ProfilePopover({ name, email, onClose, sheet }: { name: string | null; email: string | null; onClose: () => void; sheet?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
+      if ((e.target as Element).closest?.('[data-popover-toggle]')) return
       if (ref.current && !ref.current.contains(e.target as Node)) onClose()
     }
     const onKey = (e: KeyboardEvent) => {
@@ -211,7 +253,7 @@ function ProfilePopover({ name, email, onClose }: { name: string | null; email: 
   return (
     <div
       ref={ref}
-      className="absolute right-0 top-full z-50 mt-2 w-80 rounded-2xl border border-line bg-surface p-5 shadow-[var(--shadow-pop)]"
+      className={`${sheet ? 'sheet-pop' : 'pop-desktop'} absolute right-0 top-full z-50 mt-2 w-80 rounded-2xl border border-line bg-surface p-5 shadow-[var(--shadow-pop)]`}
     >
       <div className="mb-4 flex items-center justify-between">
         <h3 className="text-base font-bold text-ink">Perfil</h3>
