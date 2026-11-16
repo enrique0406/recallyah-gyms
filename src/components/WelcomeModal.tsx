@@ -125,17 +125,12 @@ export default function WelcomeModal({ gym, onDone }: { gym: GymSettings; onDone
                 type="button"
                 aria-label={`Color ${c}`}
                 onClick={() => setColor(c)}
-                className="h-9 w-9 rounded-full border-2"
+                className="flex h-9 w-9 items-center justify-center rounded-full border-2"
                 style={{ background: c, borderColor: color === c ? 'var(--ink)' : 'transparent' }}
-              />
+              >
+                {color === c && <span aria-hidden style={{ color: '#2a1220', fontWeight: 900 }}>✓</span>}
+              </button>
             ))}
-            <input
-              type="color"
-              value={color}
-              onChange={(e) => setColor(e.target.value)}
-              aria-label="Color personalizado"
-              className="h-9 w-9 cursor-pointer rounded-full border border-line bg-transparent p-0"
-            />
           </div>
           <small>Así se ve su panel y sus rutinas con #gym en la app.</small>
         </div>
