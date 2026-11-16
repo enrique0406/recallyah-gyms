@@ -9,6 +9,7 @@ import { useSession } from '../data/session'
 import { useToast } from '../components/toast'
 import { QrCode, QrPoster } from '../components/QrCode'
 import WelcomeModal from '../components/WelcomeModal'
+import GymColorEditor from '../components/GymColorEditor'
 
 export default function Layout() {
   return <Shell />
@@ -20,6 +21,7 @@ function Shell() {
   const wide = pathname.startsWith('/rutinas/')
   const fromClient = search.includes('miembro=')
   const [theme, toggleTheme] = useTheme()
+  const mobile = useIsMobile()
   const [profileOpen, setProfileOpen] = useState(false)
   const [qrOpen, setQrOpen] = useState(false)
   const [printing, setPrinting] = useState<Branch | null>(null)
@@ -67,7 +69,7 @@ function Shell() {
             >
               <QrIcon size={18} aria-hidden />
             </button>
-            {qrOpen && <QrPopover onClose={() => setQrOpen(false)} onPrint={(b) => { setQrOpen(false); setPrinting(b) }} />}
+            {qrOpen && !mobile && <QrPopover onClose={() => setQrOpen(false)} onPrint={(b) => { setQrOpen(false); setPrinting(b) }} />}
           </div>
           <div className="relative top-action">
             <button
@@ -82,7 +84,7 @@ function Shell() {
             >
               <User size={17} aria-hidden />
             </button>
-            {profileOpen && <ProfilePopover name={name} email={email} onClose={() => setProfileOpen(false)} />}
+            {profileOpen && !mobile && <ProfilePopover name={name} email={email} onClose={() => setProfileOpen(false)} />}
           </div>
           <label className="theme-switch">
             <input type="checkbox" className="theme-switch__checkbox" checked={isDark} onChange={toggleTheme} />
@@ -146,8 +148,8 @@ function Shell() {
           <span>Perfil</span>
         </button>
       </nav>
-      {qrOpen && <div className="sheet-wrap"><QrPopover sheet onClose={() => setQrOpen(false)} onPrint={(b) => { setQrOpen(false); setPrinting(b) }} /></div>}
-      {profileOpen && <div className="sheet-wrap"><ProfilePopover sheet name={name} email={email} onClose={() => setProfileOpen(false)} /></div>}
+      {qrOpen && mobile && <div className="sheet-wrap"><QrPopover sheet onClose={() => setQrOpen(false)} onPrint={(b) => { setQrOpen(false); setPrinting(b) }} /></div>}
+      {profileOpen && mobile && <div className="sheet-wrap"><ProfilePopover sheet name={name} email={email} onClose={() => setProfileOpen(false)} /></div>}
 
       <main className="min-w-0 flex-1 px-6 py-7 max-lg:px-4 max-lg:py-5 max-md:pb-28">
         <div className={`mx-auto ${wide ? 'max-w-[1560px]' : 'max-w-content'}`}>
@@ -233,6 +235,7 @@ function QrPopover({ onClose, onPrint, sheet }: { onClose: () => void; onPrint: 
 
 function ProfilePopover({ name, email, onClose, sheet }: { name: string | null; email: string | null; onClose: () => void; sheet?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
+  const { can } = useSession()
 
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
@@ -253,7 +256,7 @@ function ProfilePopover({ name, email, onClose, sheet }: { name: string | null; 
   return (
     <div
       ref={ref}
-      className={`${sheet ? 'sheet-pop' : 'pop-desktop'} absolute right-0 top-full z-50 mt-2 w-80 rounded-2xl border border-line bg-surface p-5 shadow-[var(--shadow-pop)]`}
+      className={`${sheet ? 'sheet-pop' : 'pop-desktop'} absolute right-0 top-full z-50 mt-2 w-80 rounded-2xl border border-line bg-surface p-5 shadow-[var(--shadow-pop)] max-h-[calc(100dvh-90px)] overflow-y-auto`}
     >
       <div className="mb-4 flex items-center justify-between">
         <h3 className="text-base font-bold text-ink">Perfil</h3>
@@ -271,6 +274,8 @@ function ProfilePopover({ name, email, onClose, sheet }: { name: string | null; 
           <p className="truncate text-xs text-ink-3">{email}</p>
         </div>
       </div>
+
+      {can('gym:edit') && <GymColorEditor />}
 
       <PasswordForm onDone={onClose} />
     </div>
@@ -363,6 +368,20 @@ function write(key: string, value: string) {
   try {
     localStorage.setItem(key, value)
   } catch {}
+}
+
+/** ¿La pantalla es de celular? Solo se dibuja el panel (QR / perfil) que corresponde: dos copias a la vez se cerraban entre sí. */
+function useIsMobile(): boolean {
+  const q = '(max-width: 767px)'
+  const [m, setM] = useState(() => (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(q).matches : false))
+  useEffect(() => {
+    const mq = window.matchMedia(q)
+    const on = () => setM(mq.matches)
+    on()
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
+  return m
 }
 
 function useTheme(): ['light' | 'dark', () => void] {
