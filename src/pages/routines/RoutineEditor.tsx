@@ -29,7 +29,7 @@ import { SedeSelect } from "../../components/SedeBar";
 */
 import type { Exercise, MuscleGroup, RoutineLevel } from "../../lib/api";
 import { useToast } from "../../components/toast";
-import { Confirm, ErrorBox, Loading, Modal, TextField } from "../../components/ui";
+import { Confirm, ErrorBox, Modal, SkeletonEditor, TextField } from "../../components/ui";
 import { MUSCLES, MUSCLE_LABEL } from "../../lib/format";
 import { WEEK, daysShort, daysText } from "../../lib/week";
 import AssignDialog from "./AssignDialog";
@@ -180,7 +180,11 @@ export default function RoutineEditor() {
   }, [dirty]);
 
   if (loadError) return <ErrorBox text={loadError} />;
-  if (!blocks || !library) return <Loading />;
+  if (!blocks || !library) return (
+      <div className="mx-auto max-w-4xl xl:max-w-6xl">
+        <SkeletonEditor />
+      </div>
+    );
 
   const update = (fn: (b: Block[]) => Block[]) => {
     setBlocks((cur) => (cur ? fn(cur) : cur));

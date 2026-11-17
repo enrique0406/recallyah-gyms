@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import * as api from '../lib/api'
-import { ErrorBox, Loading, PageHeader, useLoad } from '../components/ui'
+import { ErrorBox, PageHeader, SkeletonDetail, useLoad } from '../components/ui'
 import RoutineTab from './members/RoutineTab'
 import MeasuresTab, { memberToInput } from './measures/MeasuresTab'
 
@@ -17,7 +17,7 @@ export default function ClientDetail() {
     if (m && !m.inbody) void api.updateMember(m.id, { ...memberToInput(m), inbody: true, inbodyEveryWeeks: m.inbodyEveryWeeks ?? 4 }).catch(() => undefined)
   }, [member.data?.id])
 
-  if (member.loading && !member.data) return <Loading />
+  if (member.loading && !member.data) return <SkeletonDetail />
   if (member.error || !member.data) return <ErrorBox text={member.error ?? 'No se encontró a esta persona.'} onRetry={member.reload} />
   const m = member.data
 

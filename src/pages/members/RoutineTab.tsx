@@ -6,7 +6,7 @@ import { useToast } from "../../components/toast";
 import {
   Confirm,
   ErrorBox,
-  Loading,
+  SkeletonCards,
   Modal,
   useLoad,
 } from "../../components/ui";
@@ -41,7 +41,7 @@ export default function RoutineTab({
     refresh();
   };
 
-  if (loading && data === null) return <Loading />;
+  if (loading && data === null) return <SkeletonCards count={2} />;
   if (error) return <ErrorBox text={error} onRetry={reload} />;
 
   return (
@@ -171,7 +171,7 @@ export function PickTemplate({
 
   return (
     <Modal title="Elegir rutina" onClose={onClose}>
-      {loading && <Loading />}
+      {loading && <SkeletonCards count={2} />}
       {error && <p className="font-bold text-late">{error}</p>}
       {data && data.length === 0 && (
         <p className="text-ink-2">

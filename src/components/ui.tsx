@@ -82,6 +82,86 @@ export function SkeletonCards({ count = 3 }: { count?: number }) {
   )
 }
 
+
+/** Arranque del panel: barra superior + título + tarjetas fantasma (mientras se carga la sesión). */
+export function SkeletonShell() {
+  return (
+    <div className="flex min-h-screen flex-col" role="status" aria-label="Cargando…">
+      <div className="flex items-center justify-between gap-3 border-b border-line bg-surface px-5 py-3">
+        <div className="flex items-center gap-4">
+          <Skeleton w={150} h={30} />
+          <Skeleton w={92} h={34} className="skel-pill" />
+          <Skeleton w={92} h={34} className="skel-pill" />
+        </div>
+        <Skeleton w={84} h={34} className="skel-pill" />
+      </div>
+      <div className="mx-auto w-full max-w-[1080px] px-5 py-8">
+        <Skeleton w={190} h={30} />
+        <div className="mt-2">
+          <Skeleton w="46%" h={14} />
+        </div>
+        <div className="mt-7">
+          <SkeletonCards />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** Editor de rutina: título, pasos y la lista de ejercicios con la vista de la app a un lado. */
+export function SkeletonEditor() {
+  return (
+    <div role="status" aria-label="Cargando…">
+      <Skeleton w={200} h={30} />
+      <div className="mt-2">
+        <Skeleton w={150} h={14} />
+      </div>
+      <div className="mt-5 flex gap-2">
+        <Skeleton w={130} h={36} className="skel-pill" />
+        <Skeleton w={90} h={36} className="skel-pill" />
+        <Skeleton w={110} h={36} className="skel-pill" />
+      </div>
+      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="panel flex flex-col gap-5 p-5">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="flex items-center gap-4">
+              <Skeleton w={52} h={52} />
+              <span className="flex flex-1 flex-col gap-2.5">
+                <Skeleton w="48%" h={16} />
+                <Skeleton w="72%" h={36} />
+              </span>
+            </div>
+          ))}
+        </div>
+        <div className="panel hidden p-5 lg:block">
+          <Skeleton w="100%" h={300} />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** Ficha de una persona (o su rutina): cabecera y un par de bloques. */
+export function SkeletonDetail() {
+  return (
+    <div role="status" aria-label="Cargando…" className="flex flex-col gap-5">
+      <div className="flex items-center gap-4">
+        <span className="skel skel-avatar" aria-hidden style={{ width: 52, height: 52 }} />
+        <span className="flex flex-col gap-2.5">
+          <Skeleton w={200} h={22} />
+          <Skeleton w={140} h={13} />
+        </span>
+      </div>
+      <div className="panel flex flex-col gap-3 p-5">
+        <Skeleton w="30%" h={16} />
+        <Skeleton w="80%" h={13} />
+        <Skeleton w="64%" h={13} />
+      </div>
+      <SkeletonCards count={2} />
+    </div>
+  )
+}
+
 export function ErrorBox({ text, onRetry }: { text: string; onRetry?: () => void }) {
   return (
     <div className="panel flex flex-wrap items-center justify-between gap-4 p-5" role="alert">

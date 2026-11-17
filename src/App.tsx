@@ -9,7 +9,7 @@ import ClientDetail from './pages/ClientDetail'
 import Routines from './pages/routines/Routines'
 import RoutineEditor from './pages/routines/RoutineEditor'
 import Terms from './pages/Terms'
-import { Loading } from './components/ui'
+import { SkeletonShell } from './components/ui'
 
 /* Desactivados:
 import Profile from './pages/Profile'
@@ -28,8 +28,8 @@ export default function App() {
 
   if (!isAuthenticated) return <Login />
   if (mustChangePassword) return <MustChangePassword />
-  if (gyms === null) return <div className="grid min-h-screen place-items-center"><Loading /></div>
-  if (!gym) return <div className="grid min-h-screen place-items-center"><Loading /></div>
+  if (gyms === null) return <SkeletonShell />
+  if (!gym) return <SkeletonShell />
 
   return (
     <HashRouter>
