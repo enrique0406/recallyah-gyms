@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Dumbbell, QrCode, Flame } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import BrandLogo from '../components/BrandLogo'
 
 /** Marco de las pantallas sin sesión (entrar, invitación, olvidé mi contraseña). */
 export interface Pitch {
@@ -22,10 +23,7 @@ export default function AuthLayout({ children, pitch = DEFAULT_PITCH }: { childr
     <main className="login">
       <aside className="login-hero">
         <div className="login-brand">
-          <img src="/logo.png" alt="" />
-          <span>
-            Recallyah <b>Board</b>
-          </span>
+          <BrandLogo onDark size="lg" />
         </div>
         <div className="login-pitch">
           <h2>{pitch.headline}</h2>
@@ -42,7 +40,7 @@ export default function AuthLayout({ children, pitch = DEFAULT_PITCH }: { childr
 
       <section className="login-panel">
         <div className="login-form">
-          <img src="/logo.png" alt="Recallyah" className="login-mobile-logo" />
+          <div className="login-mobile-logo"><BrandLogo /></div>
           {children}
         </div>
       </section>

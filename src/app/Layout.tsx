@@ -10,6 +10,7 @@ import { useToast } from '../components/toast'
 import { QrCode, QrPoster } from '../components/QrCode'
 import WelcomeModal from '../components/WelcomeModal'
 import GymColorEditor from '../components/GymColorEditor'
+import BrandLogo from '../components/BrandLogo'
 
 export default function Layout() {
   return <Shell />
@@ -48,8 +49,7 @@ function Shell() {
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-line bg-surface px-5 py-3">
         <div className="flex min-w-0 items-center gap-3">
-          <img src="/logo.png" alt="" className="h-9 w-9 shrink-0 rounded-[10px] shadow-[var(--shadow)]" />
-          <span className="brand-word max-sm:hidden">Recallyah <span>Board</span></span>
+          <BrandLogo />
           <nav className="top-tabs" aria-label="Secciones">
             <NavLink to="/clientes" className={({ isActive }) => `top-tab${isActive || fromClient ? ' active' : ''}`}><Users size={17} aria-hidden />Clientes</NavLink>
             <NavLink to="/rutinas" className={({ isActive }) => `top-tab${isActive && !fromClient ? ' active' : ''}`}><Dumbbell size={17} aria-hidden />Rutinas</NavLink>
